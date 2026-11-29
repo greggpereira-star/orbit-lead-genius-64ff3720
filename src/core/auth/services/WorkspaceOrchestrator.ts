@@ -200,21 +200,9 @@
         p_user_id: userId
       });
 
-      // Só cria "na mão" se a função NÃO existe (PGRST202). Qualquer outro erro (permissão, rede,
-      // trava) devolvia aqui uma segunda empresa para quem já tinha a primeira em criação.
-      if (compError && compError.code !== 'PGRST202') {
-        throw new Error(`Company recovery failed: ${compError.message}`);
-      }
-
+      // Empresa e vínculo nascem dentro da função do banco. O navegador não grava nenhum dos dois.
       if (compError) {
-        logger.warn('RPC get_or_create_company missing, falling back to manual creation');
-        const { data, error } = await this.client
-          .from('companies')
-          .insert({ name: companyName, slug: uniqueSlug, created_by: userId })
-          .select()
-          .single();
-        if (error) throw new Error(`Company recovery failed: ${error.message}`);
-        return this.finishWorkspaceSetup(userId, data, onProgress);
+        throw new Error(`Company recovery failed: ${compError.message}`);
       }
 
       return this.finishWorkspaceSetup(userId, newCompany, onProgress);
@@ -224,28 +212,18 @@
     onProgress?.('MEMBERSHIP_RECOVERING');
 
     try {
-      const { data: membership, error: memError } = await this.client
-        .from('memberships')
-        .insert({
-          company_id: company.id,
-          user_id: userId,
-          role: 'owner'
-        })
-        .select()
-        .single();
-
-      // 23505 = o vínculo já existe (a função do banco já o cria): é o resultado esperado, não erro.
-      if (memError && memError.code !== '23505' && !memError.message.includes('unique_user_company_membership')) {
-        throw new Error(`Membership recovery failed: ${memError.message}`);
-      }
-
-      const finalMembership = membership || await this.client
+      // Só leitura: quem cria o vínculo é o banco (`get_or_create_company`) ou o servidor
+      // (convite e equipe). Um INSERT daqui deixaria qualquer conta entrar em qualquer empresa.
+      const { data: finalMembership, error: memError } = await this.client
         .from('memberships')
         .select('*')
         .eq('user_id', userId)
         .eq('company_id', company.id)
-        .single()
-        .then(res => res.data);
+        .single();
+
+      if (memError || !finalMembership) {
+        throw new Error(`Membership recovery failed: ${memError?.message ?? 'vínculo não encontrado'}`);
+      }
 
       onProgress?.('ROLE_RECOVERING');
       onProgress?.('WORKSPACE_READY');

@@ -19,8 +19,20 @@ describe("uma empresa por usuário novo", () => {
   it("não adota empresa órfã só por ter sido criada pelo usuário", () => {
     expect(sql).not.toMatch(/created_by\s*=\s*p_user_id/);
   });
-  it("o cliente só cria empresa na mão se a função não existe, e aceita vínculo já criado", () => {
-    expect(orquestrador).toContain("compError.code !== 'PGRST202'");
-    expect(orquestrador).toContain("memError.code !== '23505'");
+  it("o navegador não cria empresa nem vínculo: só chama a função e lê", () => {
+    expect(orquestrador).toContain("rpc('get_or_create_company'");
+    expect(orquestrador).not.toMatch(/\.(insert|upsert)\(\{\s*(name: companyName|company_id)/);
+    expect(orquestrador).not.toMatch(/from\('memberships'\)\s*\.(insert|upsert|update|delete)/);
+  });
+});
+
+describe("ninguém se inscreve em empresa alheia", () => {
+  const trava = readFileSync("supabase/migrations/20261129200000_memberships_so_pelo_servidor.sql", "utf8")
+    .split("\n")
+    .filter((l) => !l.trim().startsWith("--"))
+    .join("\n");
+  it("as três políticas de INSERT saem e o privilégio é retirado", () => {
+    expect(trava.match(/drop policy if exists/g)).toHaveLength(3);
+    expect(trava).toMatch(/revoke insert, update, delete on public\.memberships from authenticated, anon;/);
   });
 });
