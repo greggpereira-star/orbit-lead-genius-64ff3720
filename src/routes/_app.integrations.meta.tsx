@@ -267,6 +267,8 @@ function MetaIntegrationsPage() {
         { description: `${ativos} ativo(s) recebendo leads. Os outros ficam disponíveis para ligar.` },
       );
       qc.invalidateQueries({ queryKey: ["meta-forms"] });
+      // A busca também confere na Meta se a página está recebendo.
+      qc.invalidateQueries({ queryKey: ["meta-connection"] });
     },
     onError: (err: Error) => toast.error(err.message),
   });

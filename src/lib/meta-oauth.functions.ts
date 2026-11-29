@@ -498,6 +498,9 @@ export const saveMetaPages = createServerFn({ method: "POST" })
         if (error.code === "23505") throw new Error("Uma das páginas escolhidas já está vinculada a outra empresa.");
         throw new Error(`Erro ao salvar a página: ${error.message}`);
       }
+      // A página pode já estar inscrita na Meta: sem perguntar, a tela diria "desligado".
+      const { conferirInscricao } = await import("@/lib/meta-inscricao.server");
+      await conferirInscricao(admin, { companyId, pageId: p.id, pageAccessToken: p.access_token });
     }
 
     await admin

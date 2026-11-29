@@ -112,6 +112,9 @@ export const syncMetaLeadForms = createServerFn({ method: "POST" })
       );
     }
 
+    const { conferirInscricao } = await import("@/lib/meta-inscricao.server");
+    await conferirInscricao(supabaseAdmin, { companyId, pageId: data.pageId, pageAccessToken: page.page_access_token });
+
     console.info("[meta-forms] sync ok", {
       trace_id,
       companyId,

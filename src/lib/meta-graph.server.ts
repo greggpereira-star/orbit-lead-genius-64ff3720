@@ -145,6 +145,18 @@ export async function listUserPages(accessToken: string): Promise<MetaPage[]> {
   return paginas;
 }
 
+/** Os apps inscritos nesta página e em quais campos cada um está. */
+export async function listPageSubscribedApps(
+  pageId: string,
+  pageAccessToken: string,
+): Promise<Array<{ id: string; subscribed_fields?: string[] }>> {
+  const res = await request<{ data: Array<{ id: string; subscribed_fields?: string[] }> }>(`/${pageId}/subscribed_apps`, {
+    query: { access_token: pageAccessToken, fields: "id,subscribed_fields", limit: "100" },
+    signal: AbortSignal.timeout(6000),
+  });
+  return res.data ?? [];
+}
+
 export async function subscribePageToLeadgen(pageId: string, pageAccessToken: string) {
   return request(`/${pageId}/subscribed_apps`, {
     method: "POST",
