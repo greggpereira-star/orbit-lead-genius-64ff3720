@@ -5,6 +5,7 @@
  * writes to `leads` and triggers downstream deliveries.
  */
 import { createHmac } from "node:crypto";
+import { avisarFalhaDeLead, textoDoErro } from "./meta-falha.server";
 import { mesmaPessoa, padraoDeBuscaDoFim } from "../modules/crm/lib/identidadeDoLead";
 import { fetchLead, getLeadForm, type MetaLead } from "./meta-graph.server";
 import { dispatchLeadWhatsApp } from "./whatsapp-automation.server";
@@ -246,6 +247,7 @@ export async function processMetaLeadEvent(
       status: "processed",
       lead_id: leadExistente.id,
       company_id: page.company_id,
+      error_message: null,
       processed_at: new Date().toISOString(),
     });
     return { status: "skipped", leadId: leadExistente.id };
@@ -399,13 +401,15 @@ export async function processMetaLeadEvent(
     const insertLead = await admin.from("leads").insert(leadInsert).select("id").single();
     const insertedLead = insertLead.data as LeadRow | null;
     if (insertLead.error || !insertedLead) {
-      throw new Error(`Failed to insert lead: ${String(insertLead.error)}`);
+      throw new Error(`Falha ao gravar o lead: ${textoDoErro(insertLead.error)}`);
     }
 
     await recordEvent(admin, input, {
       status: "processed",
       lead_id: insertedLead.id,
       company_id: page.company_id,
+      // Recuperado numa repetição: o motivo antigo não vale mais.
+      error_message: null,
       fetched_lead_payload: leadDetails,
       normalized_payload: parsed,
       processed_at: new Date().toISOString(),
@@ -449,8 +453,9 @@ export async function processMetaLeadEvent(
 
     return { status: "processed", leadId: insertedLead.id };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = textoDoErro(err);
     await recordEvent(admin, input, { status: "failed", error_message: message, company_id: page.company_id });
+    await avisarFalhaDeLead(admin, page.company_id, err);
     return { status: "failed", error: message };
   }
 }

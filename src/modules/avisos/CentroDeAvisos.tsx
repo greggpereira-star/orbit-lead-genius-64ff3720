@@ -33,7 +33,7 @@ export function CentroDeAvisos() {
     queryFn: async (): Promise<Aviso[]> => {
       const { data, error } = await db()
         .from("team_notifications")
-        .select("id,title,body,conversation_id,lead_id,created_at,read_at")
+        .select("id,title,body,conversation_id,lead_id,dedup_key,created_at,read_at")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false })
         .limit(20);
@@ -67,6 +67,7 @@ export function CentroDeAvisos() {
       void navigate({ to: "/whatsapp", search: { conversa: destino.id } });
     else if (destino.tipo === "lead")
       void navigate({ to: "/leads/$id", params: { id: destino.id } });
+    else if (destino.tipo === "meta") void navigate({ to: "/integrations/meta" });
   };
 
   return (
@@ -103,8 +104,8 @@ export function CentroDeAvisos() {
           {avisos.isLoading && <p className="p-4 text-sm text-muted-foreground">Carregando…</p>}
           {!avisos.isLoading && lista.length === 0 && (
             <p className="p-6 text-center text-sm text-muted-foreground">
-              Nenhum aviso. Eles aparecem aqui quando uma regra de automação com a ação “Notificar
-              equipe” disparar.
+              Nenhum aviso. Eles aparecem aqui quando um lead da Meta não entrar ou quando uma regra
+              de automação com a ação “Notificar equipe” disparar.
             </p>
           )}
           {lista.map((a) => (

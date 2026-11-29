@@ -8,6 +8,8 @@ export interface Aviso {
   body: string | null;
   conversation_id: string | null;
   lead_id: string | null;
+  /** O prefixo diz do que o aviso trata quando não há conversa nem lead. */
+  dedup_key?: string | null;
   created_at: string;
   read_at: string | null;
 }
@@ -21,12 +23,18 @@ export function rotuloDaContagem(n: number): string | null {
 }
 
 export type DestinoDoAviso =
-  { tipo: "conversa"; id: string } | { tipo: "lead"; id: string } | { tipo: "nenhum" };
+  | { tipo: "conversa"; id: string }
+  | { tipo: "lead"; id: string }
+  | { tipo: "meta" }
+  | { tipo: "nenhum" };
 
 /** A conversa vem primeiro (é onde se age); sem ela, a ficha do lead. */
-export function destinoDoAviso(a: Pick<Aviso, "conversation_id" | "lead_id">): DestinoDoAviso {
+export function destinoDoAviso(
+  a: Pick<Aviso, "conversation_id" | "lead_id" | "dedup_key">,
+): DestinoDoAviso {
   if (a.conversation_id) return { tipo: "conversa", id: a.conversation_id };
   if (a.lead_id) return { tipo: "lead", id: a.lead_id };
+  if (a.dedup_key?.startsWith("meta-")) return { tipo: "meta" };
   return { tipo: "nenhum" };
 }
 

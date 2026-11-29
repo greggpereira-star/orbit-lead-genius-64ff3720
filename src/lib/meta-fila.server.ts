@@ -4,7 +4,8 @@
  * O webhook respondia 200 e só então processava: uma queda no meio perdia o lead
  * sem deixar linha nenhuma, e a Meta não reenvia o que foi confirmado. Agora o
  * evento é gravado como `received` primeiro; quem processa o reserva
- * (`processing`) e o que ficar parado é retomado pelo agendador.
+ * (`processing`) e o que ficar parado é retomado pelo agendador. O que FALHA é
+ * repetido com espera crescente; depois disso fica para o botão da tela.
  */
 import { dataDoPreenchimento } from "./meta-data-do-preenchimento";
 import { processMetaLeadEvent } from "./meta-lead-processor.server";
@@ -120,6 +121,60 @@ export async function recuperarEventosParados(admin: any, agora: Date = new Date
     } catch (err) {
       saida.falharam += 1;
       console.error(JSON.stringify({ scope: "meta-fila", msg: "retomada_falhou", erro: String(err) }));
+    }
+  }
+  return saida;
+}
+
+export const MAX_TENTATIVAS_META = 5;
+/** Falha mais velha que isto não é repetida sozinha: entraria como lead novo e dispararia mensagem. */
+export const IDADE_MAXIMA_MS = 48 * 60 * 60_000;
+/** Espera depois de cada tentativa, em minutos. */
+export const ESPERAS_MIN = [5, 15, 60, 240, 720];
+
+export async function repetirEventosFalhos(admin: any, agora: Date = new Date()) {
+  const saida = { repetidos: 0, recuperados: 0 };
+  const { data, error } = await admin
+    .from("meta_lead_events")
+    .select("id, company_id, leadgen_id, page_id, form_id, ad_id, raw_payload, received_at, attempts")
+    .eq("status", "failed")
+    .lt("attempts", MAX_TENTATIVAS_META)
+    .gt("received_at", new Date(agora.getTime() - IDADE_MAXIMA_MS).toISOString())
+    .or(`next_attempt_at.is.null,next_attempt_at.lte.${agora.toISOString()}`)
+    .order("received_at", { ascending: true })
+    .limit(LOTE);
+  if (error) throw new Error(error.message);
+  const falhos = (data ?? []) as Array<EventoGuardado & { id: string; company_id: string | null; attempts: number }>;
+  if (!falhos.length) return saida;
+
+  // Com o acesso derrubado, repetir só gasta as tentativas: espera a reconexão.
+  const { data: derrubadas } = await admin
+    .from("meta_lead_connections")
+    .select("company_id")
+    .eq("status", "revoked");
+  const semAcesso = new Set(((derrubadas ?? []) as Array<{ company_id: string }>).map((c) => c.company_id));
+
+  for (const ev of falhos) {
+    if (ev.company_id && semAcesso.has(ev.company_id)) continue;
+    const espera = ESPERAS_MIN[Math.min(ev.attempts, ESPERAS_MIN.length - 1)];
+    const { data: meu } = await admin
+      .from("meta_lead_events")
+      .update({
+        status: "processing",
+        attempts: ev.attempts + 1,
+        next_attempt_at: new Date(agora.getTime() + espera * 60_000).toISOString(),
+      })
+      .eq("id", ev.id)
+      .eq("status", "failed")
+      .eq("attempts", ev.attempts)
+      .select("id");
+    if (!meu?.length) continue;
+    saida.repetidos += 1;
+    try {
+      const r = await processarEvento(admin, ev);
+      if (r.status === "processed") saida.recuperados += 1;
+    } catch (err) {
+      console.error(JSON.stringify({ scope: "meta-fila", msg: "repeticao_falhou", erro: String(err) }));
     }
   }
   return saida;

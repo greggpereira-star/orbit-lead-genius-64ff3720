@@ -88,9 +88,23 @@ export const Route = createFileRoute('/api/public/cron/automation-dispatch')({
           return null;
         });
 
+        const registrar = (msg: string) => (e: unknown) => {
+          console.error(JSON.stringify({ scope: 'cron', msg, erro: String(e) }));
+          return null;
+        };
+        // Lead da Meta que falhou (erro passageiro): repete com espera crescente.
+        const { repetirEventosFalhos } = await import('@/lib/meta-fila.server');
+        const metaFalhos = await repetirEventosFalhos(admin).catch(registrar('meta_falhos_falhou'));
+        // Avisos do WhatsApp que ficaram para trás. Antes dependiam de uma rota
+        // que nenhum agendamento chamava, ou de chegar outro webhook.
+        const { processarPendentes } = await import('@/lib/whatsapp/cloud/processador');
+        const wa = await processarPendentes(admin, { limite: 20, paradosHaMs: 2 * 60_000 }).catch(
+          registrar('wa_pendentes_falhou'),
+        );
+
         const { pendentes, erro } = await reservarJobs(admin);
         if (erro) return json({ error: erro }, 500);
-        if (!pendentes.length) return json({ processados: 0, agendadas, meta });
+        if (!pendentes.length) return json({ processados: 0, agendadas, meta, metaFalhos, wa });
 
         let feitos = 0;
         let falhas = 0;
@@ -181,7 +195,7 @@ export const Route = createFileRoute('/api/public/cron/automation-dispatch')({
           }
         }
 
-        return json({ processados: pendentes.length, feitos, falhas, agendadas, meta });
+        return json({ processados: pendentes.length, feitos, falhas, agendadas, meta, metaFalhos, wa });
       },
     },
   },

@@ -240,6 +240,13 @@ describe("processarEvento — eco, histórico e status", () => {
 describe("processarPendentes", () => {
   const linha = (payload: EventoWa, attempts = 0) => ({ id: "ev1", payload, attempts });
 
+  it("o agendador só pega o que está parado há mais que o prazo", async () => {
+    const { db, ops } = criarDb({ tabelas: { wa_webhook_events: [] } });
+    await processarPendentes(db, { paradosHaMs: 120_000 });
+    const corte = ops.find((o) => o.tabela === "wa_webhook_events" && o.op === "lt" && o.args[0] === "received_at");
+    expect(Date.now() - Date.parse(corte!.args[1] as string)).toBeGreaterThanOrEqual(120_000);
+  });
+
   it("marca processed e conta a tentativa", async () => {
     const { db, ops } = criarDb({
       rpc: { wa_registrar_mensagem: NOVA },

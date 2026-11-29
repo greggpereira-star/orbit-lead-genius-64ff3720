@@ -337,9 +337,13 @@ export function proximaTentativa(tentativas: number, agora = Date.now()): string
 
 export async function processarPendentes(
   db: DbWa,
-  opcoes: { limite?: number } = {},
+  opcoes: {
+    limite?: number;
+    /** Só o que chegou há mais que isto: o agendador não disputa com o webhook em andamento. */
+    paradosHaMs?: number;
+  } = {},
 ): Promise<{ processados: number; ignorados: number; falhos: number }> {
-  const { data } = await tabela(db, "wa_webhook_events")
+  let consulta = tabela(db, "wa_webhook_events")
     .select("id, payload, attempts")
     .in("status", ["pending", "failed"])
     .lt("attempts", MAX_TENTATIVAS)
@@ -348,6 +352,10 @@ export async function processarPendentes(
     .or(`next_attempt_at.is.null,next_attempt_at.lte.${new Date().toISOString()}`)
     .order("received_at", { ascending: true })
     .limit(opcoes.limite ?? 50);
+  if (opcoes.paradosHaMs) {
+    consulta = consulta.lt("received_at", new Date(Date.now() - opcoes.paradosHaMs).toISOString());
+  }
+  const { data } = await consulta;
 
   const contagem = { processados: 0, ignorados: 0, falhos: 0 };
   for (const linha of (data ?? []) as Array<{ id: string; payload: EventoWa; attempts: number }>) {
