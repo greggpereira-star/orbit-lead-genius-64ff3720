@@ -448,11 +448,42 @@ export interface LeadCity {
   inferred: boolean;
 }
 
+/**
+ * Perguntas cuja resposta é a cidade ONDE a pessoa está. Lista fechada de
+ * propósito: "cidade de interesse" é onde ela quer comprar, não onde mora.
+ */
+const PERGUNTAS_DE_CIDADE = new Set([
+  "city",
+  "cidade",
+  "sua_cidade",
+  "qual_sua_cidade",
+  "qual_a_sua_cidade",
+  "cidade_onde_mora",
+  "qual_cidade_voce_mora",
+  "em_qual_cidade_voce_mora",
+]);
+
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+function cidadeRespondida(lead: LeadRow): string | null {
+  for (const [chave, valor] of Object.entries(meta(lead))) {
+    const pergunta = semAcento(chave).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    if (!PERGUNTAS_DE_CIDADE.has(pergunta) || typeof valor !== "string") continue;
+    const texto = valor.trim().replace(/\s+/g, " ");
+    // Resposta sem duas letras ("-", um número) não é cidade: deixa o DDD responder.
+    if (texto.length <= 60 && (texto.match(/\p{L}/gu)?.length ?? 0) >= 2) return toTitleCase(texto);
+  }
+  return null;
+}
+
+/** A cidade cadastrada; senão a que o lead respondeu; só então o palpite pelo DDD. */
 export function getLeadCity(lead: LeadRow): LeadCity | null {
   const real = (lead as { city?: string | null }).city;
   if (typeof real === "string" && real.trim()) {
     return { label: real.trim(), inferred: false };
   }
+  const respondida = cidadeRespondida(lead);
+  if (respondida) return { label: respondida, inferred: false };
   const guess = cityFromPhone((lead as { phone?: string | null }).phone);
   return guess ? { label: guess, inferred: true } : null;
 }
