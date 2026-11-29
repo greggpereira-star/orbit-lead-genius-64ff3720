@@ -17,6 +17,7 @@ import {
   Copy,
   Check,
   ExternalLink,
+  Link2,
   MessageCircle,
   ClipboardList,
   User,
@@ -143,6 +144,7 @@ import {
   type LeadCompleteness,
 } from "../lib/leadFields";
 import { midiaDaResposta } from "../lib/midiaDaResposta";
+import { copiarLinkDoLead } from "../lib/linkDoLead";
 
 interface Props {
   lead: LeadRow | null;
@@ -1152,15 +1154,14 @@ export function LeadDetailDialog({
                 </Button>
               )}
               <Button
-                asChild
                 variant="ghost"
                 size="icon"
                 className="h-9 w-9"
-                title="Abrir página completa"
+                title="Copiar link do lead"
+                aria-label="Copiar link do lead"
+                onClick={() => copiarLinkDoLead(lead.id)}
               >
-                <a href={`/leads/${lead.id}`}>
-                  <ExternalLink className="h-4 w-4" />
-                </a>
+                <Link2 className="h-4 w-4" />
               </Button>
               {/* Excluir mora aqui, e não no card do pipeline: a ficha abre dos
                   dois lugares, então um comando só cobre a tabela e o board sem

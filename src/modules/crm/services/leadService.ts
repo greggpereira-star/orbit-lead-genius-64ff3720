@@ -137,12 +137,28 @@ export function getLeadVisitorId(lead: LeadRow): string | null {
   return getRecordString(metadata, 'visitor_id') ?? lead.external_id ?? null;
 }
 
+/** Teto de linhas por resposta do banco (PGRST_DB_MAX_ROWS na produção). */
+export const LINHAS_POR_PEDIDO = 1000;
+
+/** Todos os leads que combinam com o filtro, pedidos em blocos: uma consulta só era cortada em 1.000 sem aviso. */
 export async function listLeads(companyId: string, filters: LeadFilters = {}): Promise<LeadRow[]> {
+  const todos: LeadRow[] = [];
+  for (let de = 0; ; de += LINHAS_POR_PEDIDO) {
+    const { data, error } = await consultaDeLeads(companyId, filters).range(de, de + LINHAS_POR_PEDIDO - 1);
+    if (error) throw error;
+    todos.push(...((data ?? []) as LeadRow[]));
+    if ((data?.length ?? 0) < LINHAS_POR_PEDIDO) return todos;
+  }
+}
+
+function consultaDeLeads(companyId: string, filters: LeadFilters) {
   let request = supabase
     .from('leads')
     .select('*')
     .eq('company_id', companyId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    // Desempate fixo: sem ele, dois leads do mesmo instante podem trocar de bloco e um sumir.
+    .order('id', { ascending: false });
 
   if (!filters.includeArchived) {
     request = request.neq('status', 'archived');
@@ -170,7 +186,8 @@ export async function listLeads(companyId: string, filters: LeadFilters = {}): P
   }
 
   if (filters.metaFormId && filters.metaFormId !== 'all') {
-    request = request.eq('source', 'meta_leadads').filter('metadata->>meta_form_id', 'eq', filters.metaFormId);
+    // Só o id do formulário: a origem gravada varia (`facebook`, `meta_leadads`…) conforme o mapeamento.
+    request = request.filter('metadata->>meta_form_id', 'eq', filters.metaFormId);
   }
 
   const searchTerm = filters.search ? sanitizeSearchTerm(filters.search) : '';
@@ -190,9 +207,7 @@ export async function listLeads(companyId: string, filters: LeadFilters = {}): P
     request = request.or(clausulas.join(','));
   }
 
-  const { data, error } = await request;
-  if (error) throw error;
-  return (data ?? []) as LeadRow[];
+  return request;
 }
 
 export async function listMetaFormsForCompany(companyId: string): Promise<MetaFormOption[]> {
@@ -297,6 +312,18 @@ export async function createLead(input: CreateLeadInput): Promise<LeadRow> {
   const lead = data as LeadRow;
   await createLeadEvent(lead.id, 'lead_created', 'Lead criado manualmente.', { source: 'lead_list' });
   return lead;
+}
+
+/** Um lead só, da própria empresa; `null` quando não existe. */
+export async function getLead(leadId: string, companyId: string): Promise<LeadRow | null> {
+  const { data, error } = await supabase
+    .from('leads')
+    .select('*')
+    .eq('id', leadId)
+    .eq('company_id', companyId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as LeadRow | null) ?? null;
 }
 
 export async function getLeadDetails(leadId: string, companyId: string): Promise<LeadDetails | null> {

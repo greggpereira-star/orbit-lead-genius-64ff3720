@@ -1,28 +1,26 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createFileRoute, useNavigate, useParams } from '@tanstack/react-router';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { celulaCsv } from '@/lib/csvSeguro';
-import {
-  ChevronLeft, ChevronRight, Columns3, Download, ExternalLink, Eye, Filter, Globe, Loader2, MapPin, MoreHorizontal, Plus, Search, Share2, Trash2, UserPlus,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns3, Download, Loader2, Plus, Trash2, UserPlus } from 'lucide-react';
 
 import { LeadDetailDialog } from '@/modules/crm/components/LeadDetailDialog';
+import { getLeadOrigin, toTitleCase } from '@/modules/crm/lib/leadFields';
 import {
-  getLeadOrigin,
-  getLeadCity,
-  formatDateTime,
-  relativeTime,
-  toTitleCase,
-} from '@/modules/crm/lib/leadFields';
-import { listStages, type Stage } from '@/modules/crm/services/stageService';
+  agruparPorChegada, chaveDoCanal, contarCom, diasNaEtapa, distribuir, filtrarLeads, rotuloDoCanalDeOrigem,
+  SEM_FILTRO, temperaturaGravada, type FiltrosDaLista,
+} from '@/modules/crm/lib/listaDeLeads';
+import { listStages } from '@/modules/crm/services/stageService';
+import { listarMembrosDaEquipe } from '@/modules/crm/services/teamService';
+import { ResumoDeLeads, type Foco } from '@/modules/crm/components/lista/ResumoDeLeads';
+import { NavegacaoDeLeads, type FiltroDaBarra, type FiltroLigado } from '@/modules/crm/components/lista/NavegacaoDeLeads';
+import { CartoesDeLeads, TabelaDeLeads } from '@/modules/crm/components/lista/TabelaDeLeads';
 
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -37,7 +35,6 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -50,8 +47,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { NumeroHeroi } from '@/components/ui/numero-heroi';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/core/auth/hooks/useAuth';
 import { usePodeExcluirLeads, usePodeExportar, useSomenteLeitura } from '@/modules/permissoes/usePermissoes';
 import {
@@ -63,8 +58,8 @@ import {
   getLeadScore,
   getLeadTemperature,
   getLeadCompanyName,
+  getLead,
   listLeads,
-  listMetaFormsForCompany,
   type LeadRow,
 } from '@/modules/crm/services/leadService';
 
@@ -89,19 +84,14 @@ const INITIAL_FORM: LeadFormState = {
   source: 'manual',
 };
 
-const TEMPERATURE_OPTIONS = ['hot', 'warm', 'cold'] as const;
+const ROTULO_DE_TEMPERATURA = { hot: 'Quente', warm: 'Morno', cold: 'Frio' } as const;
 
 /**
  * Colunas da tabela.
  *
- * Temperatura e score saíram: eram preenchidos por valores fixos do
- * mapeamento, não por nenhuma avaliação real, então ocupavam espaço nobre sem
- * informar nada. No lugar entrou o que o usuário de fato precisa pra decidir
- * quem atender primeiro — de onde veio, de onde é e há quanto tempo chegou.
- *
- * A coluna "origem" mostra o nome do formulário: numa imobiliária é o
- * empreendimento, numa clínica o procedimento. Por isso o rótulo é
- * configurável em vez de fixo — o dado generaliza, a palavra não.
+ * A coluna "origem" mostra o nome do formulário (numa imobiliária é o
+ * empreendimento, numa clínica o procedimento) e, embaixo, o canal. Por isso o
+ * rótulo é configurável: o dado generaliza, a palavra não.
  */
 interface ColumnDef {
   id: string;
@@ -114,12 +104,25 @@ interface ColumnDef {
 const COLUMNS: ColumnDef[] = [
   { id: 'contato', label: 'Contato', defaultVisible: true, locked: true },
   { id: 'origem', label: 'Origem', defaultVisible: true },
-  { id: 'canal', label: 'Canal', defaultVisible: true },
   { id: 'cidade', label: 'Cidade', defaultVisible: true },
   { id: 'status', label: 'Etapa', defaultVisible: true },
-  { id: 'atribuido', label: 'Atribuído', defaultVisible: false },
-  { id: 'criado', label: 'Cadastrado em', defaultVisible: true },
+  { id: 'atribuido', label: 'Responsável', defaultVisible: false },
+  { id: 'criado', label: 'Chegada', defaultVisible: true },
 ];
+
+/** Os filtros ficam guardados na aba: voltar da página do lead não zera o que se estava olhando. */
+const FILTROS_STORAGE_KEY = 'altflow:leads:filtros';
+
+function carregarFiltros(): { filtros: FiltrosDaLista; busca: string } {
+  const limpo = { filtros: SEM_FILTRO, busca: '' };
+  if (typeof window === 'undefined') return limpo;
+  try {
+    const salvo = JSON.parse(window.sessionStorage.getItem(FILTROS_STORAGE_KEY) ?? 'null');
+    return salvo ? { filtros: { ...SEM_FILTRO, ...salvo.filtros }, busca: String(salvo.busca ?? '') } : limpo;
+  } catch {
+    return limpo;
+  }
+}
 
 const COLS_STORAGE_KEY = 'altflow:leads:columns';
 
@@ -147,11 +150,28 @@ function LeadsPage() {
   const podeExportarDados = usePodeExportar();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState('');
-  const [stageId, setStageId] = useState('all');
-  const [temperature, setTemperature] = useState<'all' | 'hot' | 'warm' | 'cold'>('all');
-  const [assignment, setAssignment] = useState<'all' | 'mine' | 'unassigned'>('all');
-  const [metaFormId, setMetaFormId] = useState<string>('all');
+  const [inicial] = useState(carregarFiltros);
+  const [search, setSearch] = useState(inicial.busca);
+  const [buscaAplicada, setBuscaAplicada] = useState(inicial.busca);
+  const [filtros, setFiltros] = useState<FiltrosDaLista>(inicial.filtros);
+  const mudar = (m: Partial<FiltrosDaLista>) => setFiltros((f) => ({ ...f, ...m }));
+  /** Clicar de novo no que já está ligado desliga. */
+  const alternar = <K extends keyof FiltrosDaLista>(k: K, v: FiltrosDaLista[K]) =>
+    setFiltros((f) => ({ ...f, [k]: f[k] === v ? 'all' : v }));
+
+  // Espera a digitação parar: cada busca vai ao banco.
+  useEffect(() => {
+    const t = window.setTimeout(() => setBuscaAplicada(search), 250);
+    return () => window.clearTimeout(t);
+  }, [search]);
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(FILTROS_STORAGE_KEY, JSON.stringify({ filtros, busca: search }));
+    } catch {
+      // Lembrar o filtro é conforto; storage bloqueado não pode derrubar a lista.
+    }
+  }, [filtros, search]);
+
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [form, setForm] = useState<LeadFormState>(INITIAL_FORM);
   const [detailLead, setDetailLead] = useState<LeadRow | null>(null);
@@ -179,16 +199,13 @@ function LeadsPage() {
 
   const companyId = company?.id;
   const currentUserId = user?.id ?? null;
+  /* Uma consulta só (a busca vai ao banco); etapa, período, responsável, canal e
+     origem filtram aqui, para os contadores de cada aba baterem com a lista. */
   const leadsQuery = useQuery({
-    queryKey: ['leads', companyId, search, stageId, temperature, assignment, metaFormId, currentUserId],
-    queryFn: () => listLeads(companyId ?? '', { search, stageId, temperature, assignment, metaFormId, currentUserId }),
+    queryKey: ['leads', companyId, buscaAplicada],
+    queryFn: () => listLeads(companyId ?? '', { search: buscaAplicada }),
     enabled: Boolean(companyId),
-  });
-
-  const metaFormsQuery = useQuery({
-    queryKey: ['meta-forms', companyId],
-    queryFn: () => listMetaFormsForCompany(companyId ?? ''),
-    enabled: Boolean(companyId),
+    placeholderData: keepPreviousData,
   });
 
   // Nome e cor da etapa vêm do funil da empresa, iguais aos do pipeline.
@@ -199,6 +216,15 @@ function LeadsPage() {
   });
   const stages = stagesQuery.data ?? [];
 
+  const equipeQuery = useQuery({
+    queryKey: ['equipe', companyId],
+    queryFn: () => listarMembrosDaEquipe(companyId ?? ''),
+    enabled: Boolean(companyId),
+    staleTime: 5 * 60_000,
+  });
+  const equipe = equipeQuery.data ?? [];
+  const nomeDe = (id: string) =>
+    id === currentUserId ? 'Você' : equipe.find((m) => m.userId === id)?.nome ?? 'Fora da equipe';
 
   const createMutation = useMutation({
     mutationFn: () => {
@@ -266,8 +292,66 @@ function LeadsPage() {
     onError: (e: Error) => toast.error(e.message || 'Não foi possível excluir os leads.'),
   });
 
-  const leads = leadsQuery.data ?? [];
-  const metrics = useMemo(() => buildMetrics(leads), [leads]);
+  const todos = useMemo(() => leadsQuery.data ?? [], [leadsQuery.data]);
+  // Relógio da tela: renova quando a lista renova, para "há 3 h" e os grupos de data baterem entre si.
+  const agora = useMemo(() => Date.now(), [leadsQuery.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ctx = { agora, usuarioId: currentUserId };
+  const leads = filtrarLeads(todos, filtros, ctx);
+  const contar = (m: Partial<FiltrosDaLista>) => contarCom(todos, filtros, m, ctx);
+
+  const entrada = stages.find((s) => s.is_entry) ?? null;
+  const naEntrada = entrada ? filtrarLeads(todos, { ...filtros, etapa: entrada.id }, ctx) : [];
+  const maisAntigo = naEntrada.reduce((d, l) => Math.max(d, diasNaEtapa(l, agora)), 0);
+
+  const focos: Foco[] = [
+    { chave: '24h', rotulo: 'chegaram nas últimas 24 h', n: contar({ periodo: '24h' }), ativo: filtros.periodo === '24h', aoClicar: () => alternar('periodo', '24h') },
+    { chave: '7d', rotulo: 'chegaram nos últimos 7 dias', n: contar({ periodo: '7d' }), ativo: filtros.periodo === '7d', aoClicar: () => alternar('periodo', '7d') },
+    ...(entrada ? [{
+      chave: 'entrada', rotulo: `na etapa “${entrada.name}”`, n: naEntrada.length, espera: true,
+      nota: maisAntigo >= 1 ? `o mais antigo há ${maisAntigo} ${maisAntigo === 1 ? 'dia' : 'dias'}` : undefined,
+      ativo: filtros.etapa === entrada.id, aoClicar: () => alternar('etapa', entrada.id),
+    }] : []),
+    { chave: 'sem', rotulo: 'sem responsável', n: contar({ responsavel: 'unassigned' }), espera: true, ativo: filtros.responsavel === 'unassigned', aoClicar: () => alternar('responsavel', 'unassigned') },
+  ];
+
+  const origensDoFiltro = distribuir(filtrarLeads(todos, { ...filtros, origem: 'all' }, ctx), getLeadOrigin);
+
+  const barra: FiltroDaBarra[] = [
+    {
+      campo: 'Canal', todos: 'Todos os canais', valor: filtros.canal, aoMudar: (canal) => mudar({ canal }),
+      opcoes: distribuir(todos, chaveDoCanal).map((c) => ({ valor: c.valor, rotulo: rotuloDoCanalDeOrigem(c.valor), n: contar({ canal: c.valor }) })),
+    },
+    {
+      campo: originLabel, todos: `Todas as opções de ${originLabel.toLowerCase()}`, valor: filtros.origem, aoMudar: (origem) => mudar({ origem }),
+      opcoes: distribuir(todos, getLeadOrigin).map((o) => ({ valor: o.valor, rotulo: o.valor, n: contar({ origem: o.valor }) })),
+    },
+    {
+      campo: 'Responsável', todos: 'Todos os responsáveis', valor: filtros.responsavel, aoMudar: (responsavel) => mudar({ responsavel }),
+      opcoes: [
+        { valor: 'mine', rotulo: 'Meus leads', n: contar({ responsavel: 'mine' }) },
+        { valor: 'unassigned', rotulo: 'Sem responsável', n: contar({ responsavel: 'unassigned' }) },
+        ...equipe.filter((m) => m.userId !== currentUserId).map((m) => ({ valor: m.userId, rotulo: m.nome, n: contar({ responsavel: m.userId }) })),
+      ],
+    },
+    /* Temperatura só aparece onde alguém classificou de fato: `cold` é o padrão da
+       coluna, e um filtro em que todos são "frio" não separa ninguém. */
+    ...(todos.some((l) => ['hot', 'warm'].includes(temperaturaGravada(l) ?? '')) ? [{
+      campo: 'Temperatura', todos: 'Todas as temperaturas', valor: filtros.temperatura,
+      aoMudar: (v: string) => mudar({ temperatura: v as FiltrosDaLista['temperatura'] }),
+      opcoes: (['hot', 'warm', 'cold'] as const).map((v) => ({ valor: v, rotulo: ROTULO_DE_TEMPERATURA[v], n: contar({ temperatura: v }) })),
+    }] : []),
+  ];
+
+  const ligados: FiltroLigado[] = [
+    ...(filtros.etapa !== 'all' ? [{ rotulo: stages.find((s) => s.id === filtros.etapa)?.name ?? 'Etapa', aoTirar: () => mudar({ etapa: 'all' }) }] : []),
+    ...(filtros.periodo !== 'all' ? [{ rotulo: filtros.periodo === '24h' ? 'Últimas 24 h' : 'Últimos 7 dias', aoTirar: () => mudar({ periodo: 'all' }) }] : []),
+    ...barra.filter((f) => f.valor !== 'all').map((f) => ({
+      rotulo: f.opcoes.find((o) => o.valor === f.valor)?.rotulo ?? f.campo,
+      aoTirar: () => f.aoMudar('all'),
+    })),
+  ];
+  const limpar = () => { setFiltros(SEM_FILTRO); setSearch(''); setBuscaAplicada(''); };
+  const filtrando = ligados.length > 0 || buscaAplicada.trim() !== '';
 
   /* Paginação.
      489 leads renderizavam de uma vez — 489 linhas no DOM, cada uma com
@@ -277,11 +361,39 @@ function LeadsPage() {
   const [porPagina, setPorPagina] = useState(50);
   const [pagina, setPagina] = useState(1);
   const totalPaginas = Math.max(1, Math.ceil(leads.length / porPagina));
-  // Mudar filtro com a página 7 aberta deixaria a tela vazia sem explicação.
-  useEffect(() => { setPagina(1); }, [search, stageId, temperature, assignment, metaFormId, porPagina]);
+  /* Mudar filtro com a página 7 aberta deixaria a tela vazia sem explicação; e a
+     seleção cai junto, para a exclusão em lote nunca levar o que saiu da vista. */
+  useEffect(() => { setPagina(1); setSelectedIds([]); }, [filtros, buscaAplicada, porPagina]);
   const paginaAtual = Math.min(pagina, totalPaginas);
   const inicio = (paginaAtual - 1) * porPagina;
   const leadsDaPagina = leads.slice(inicio, inicio + porPagina);
+  const totalPorGrupo = new Map(agruparPorChegada(leads, agora).map((g) => [g.titulo, g.leads.length]));
+
+  /* A ficha abre com um clique. Quem tem o costume do duplo clique mandaria o
+     segundo no fundo escuro e fecharia o que acabou de abrir: por um instante o
+     fechamento é ignorado. */
+  const abertaEm = useRef(0);
+  const abrirFicha = (lead: LeadRow) => { abertaEm.current = Date.now(); setDetailLead(lead); };
+  const fecharFicha = () => {
+    if (Date.now() - abertaEm.current <= 400) return;
+    setDetailLead(null);
+    if (idNaUrl) navigate({ to: '/leads', replace: true });
+  };
+
+  /* `/leads/<id>` (link copiado, lead recém-criado, "abrir o existente") mostra a
+     lista com a ficha aberta. Busca à parte: o lead pode estar fora da busca atual. */
+  const { id: idNaUrl } = useParams({ strict: false }) as { id?: string };
+  const daUrl = useQuery({
+    queryKey: ['lead-da-url', companyId, idNaUrl],
+    queryFn: () => getLead(idNaUrl ?? '', companyId ?? ''),
+    enabled: Boolean(companyId && idNaUrl),
+  });
+  useEffect(() => {
+    if (!idNaUrl || !(daUrl.isSuccess || daUrl.isError)) return;
+    if (daUrl.data) { abrirFicha(daUrl.data); return; }
+    toast.error(daUrl.isError ? 'Não deu para abrir esse lead. Tente de novo.' : 'Esse lead não existe ou é de outra empresa.');
+    navigate({ to: '/leads', replace: true });
+  }, [idNaUrl, daUrl.data, daUrl.isSuccess, daUrl.isError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCreateLead = () => {
     if (!form.name.trim() && !form.email.trim() && !form.phone.trim()) {
@@ -309,7 +421,7 @@ function LeadsPage() {
       stages.find((s) => s.id === (l as { stage_id?: string | null }).stage_id)?.name ?? 'Sem etapa',
       formatLabel(getLeadTemperature(l)),
       getLeadScore(l),
-      l.assigned_to || 'N/A',
+      l.assigned_to ? equipe.find((m) => m.userId === l.assigned_to)?.nome ?? l.assigned_to : 'N/A',
       formatDate(l.created_at)
     ]);
 
@@ -330,29 +442,27 @@ function LeadsPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Leads</h1>
-          <p className="text-sm text-muted-foreground">Contatos capturados, com origem, cidade e quando chegaram.</p>
-        </div>
+    <div className="space-y-[13px]">
+      <div className="flex flex-wrap items-center justify-between gap-[13px]">
+        <h1 className="text-[26px] font-bold leading-[34px] tracking-tight text-foreground">Leads</h1>
 
         <div className="flex items-center gap-2">
           {podeExportarDados && (
           <Button 
             variant="outline" 
-            className="h-10 gap-2 font-bold"
+            className="h-11 gap-2 font-bold md:h-10"
+            aria-label="Exportar CSV"
             onClick={handleExportCSV}
           >
             <Download className="h-4 w-4" />
-            Exportar CSV
+            <span className="hidden sm:inline">Exportar CSV</span>
           </Button>
           )}
 
           <Dialog open={isDialogOpen && !leitura} onOpenChange={setIsDialogOpen}>
             {!leitura && (
               <DialogTrigger asChild>
-                <Button className="h-10 gap-2 font-bold">
+                <Button className="h-11 gap-2 font-bold md:h-10">
                   <Plus className="h-4 w-4" />
                   Novo lead
                 </Button>
@@ -410,112 +520,51 @@ function LeadsPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <MetricCard label="Leads ativos" value={metrics.total} />
-        <MetricCard label="Últimas 24h" value={metrics.today} />
-        <MetricCard label="Novos 7 dias" value={metrics.newThisWeek} />
-        <MetricCard label="Sem responsável" value={metrics.unassigned} />
-      </div>
+      <ResumoDeLeads
+        focos={focos}
+        origens={origensDoFiltro.slice(0, 3).map((o) => ({ nome: o.valor, n: o.n }))}
+        totalComOrigem={origensDoFiltro.reduce((s, o) => s + o.n, 0)}
+        origemAtiva={filtros.origem}
+        aoEscolherOrigem={(nome) => alternar('origem', nome)}
+      />
 
-      <div className="cartao space-y-3 p-4">
-        {/* Busca em linha própria, filtros embaixo.
-            Cinco controles numa linha só davam ~155px a cada filtro, e o
-            gatilho mostrava o texto do item selecionado — "Todos os
-            vendedores" não cabia e saía cortado. Em duas linhas cada um
-            respira, e o rótulo passa a ser o NOME DO CAMPO quando nada está
-            filtrado; o valor aparece só quando há filtro, o que deixa visível
-            de relance qual deles está ligado. */}
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por nome, e-mail ou telefone…"
-            className="h-10 pl-10"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {/* Filtra pelas etapas do funil da empresa, as mesmas do pipeline. */}
-          <FiltroSelect
-            valor={stageId}
-            aoMudar={setStageId}
-            campo="Etapa"
-            rotuloAtivo={stages.find((x) => x.id === stageId)?.name}
-          >
-            <SelectItem value="all">Todas as etapas</SelectItem>
-            {stages.map((st) => (
-              <SelectItem key={st.id} value={st.id}>
-                <span className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: st.color }} />
-                  {st.name}
-                </span>
-              </SelectItem>
-            ))}
-          </FiltroSelect>
-
-          <FiltroSelect
-            valor={temperature}
-            aoMudar={(v) => setTemperature(v as typeof temperature)}
-            campo="Temperatura"
-            rotuloAtivo={temperature === 'all' ? undefined : formatLabel(temperature)}
-          >
-            <SelectItem value="all">Todas as temperaturas</SelectItem>
-            {TEMPERATURE_OPTIONS.map((option) => (
-              <SelectItem key={option} value={option}>{formatLabel(option)}</SelectItem>
-            ))}
-          </FiltroSelect>
-
-          <FiltroSelect
-            valor={assignment}
-            aoMudar={(v) => setAssignment(v as typeof assignment)}
-            campo="Vendedor"
-            rotuloAtivo={assignment === 'mine' ? 'Meus leads' : assignment === 'unassigned' ? 'Sem atribuição' : undefined}
-          >
-            <SelectItem value="all">Todos os vendedores</SelectItem>
-            <SelectItem value="mine">Meus leads</SelectItem>
-            <SelectItem value="unassigned">Sem atribuição</SelectItem>
-          </FiltroSelect>
-
-          <FiltroSelect
-            valor={metaFormId}
-            aoMudar={setMetaFormId}
-            campo="Formulário"
-            rotuloAtivo={(metaFormsQuery.data ?? []).find((f) => f.form_id === metaFormId)?.form_name}
-          >
-            <SelectItem value="all">Todos os formulários</SelectItem>
-            {(metaFormsQuery.data ?? []).map((f) => (
-              <SelectItem key={f.form_id} value={f.form_id}>{f.form_name}</SelectItem>
-            ))}
-          </FiltroSelect>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          Dê um duplo clique numa linha para ver a ficha completa.
-        </p>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8">
-              <Columns3 className="mr-2 h-3.5 w-3.5" />
-              Colunas
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            {COLUMNS.filter((c) => !c.locked).map((c) => (
-              <DropdownMenuCheckboxItem
-                key={c.id}
-                checked={visibleCols.includes(c.id)}
-                onCheckedChange={() => toggleColumn(c.id)}
-                onSelect={(e) => e.preventDefault()}
-              >
-                {c.label}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <NavegacaoDeLeads
+        etapas={[
+          { id: 'all', nome: 'Todas', n: contar({ etapa: 'all' }) },
+          ...stages.map((s) => ({ id: s.id, nome: s.name, cor: s.color, n: contar({ etapa: s.id }) })),
+        ]}
+        etapaAtiva={filtros.etapa}
+        aoMudarEtapa={(etapa) => mudar({ etapa })}
+        busca={search}
+        aoBuscar={setSearch}
+        filtros={barra}
+        ligados={ligados}
+        aoLimpar={limpar}
+        filtrando={filtrando}
+        resultado={leadsQuery.isLoading ? 'Carregando…' : `${leads.length} ${leads.length === 1 ? 'lead' : 'leads'}${filtrando && leads.length !== todos.length ? ` de ${todos.length}` : ''}`}
+        acoes={
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="hidden h-10 gap-2 bg-card md:inline-flex">
+                <Columns3 className="h-4 w-4" />
+                Colunas
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {COLUMNS.filter((c) => !c.locked).map((c) => (
+                <DropdownMenuCheckboxItem
+                  key={c.id}
+                  checked={visibleCols.includes(c.id)}
+                  onCheckedChange={() => toggleColumn(c.id)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {c.id === 'origem' ? originLabel : c.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
 
       {/* Barra só aparece com algo selecionado: parada, ocuparia uma faixa da
           tela pra oferecer uma ação impossível. */}
@@ -545,60 +594,39 @@ function LeadsPage() {
         </div>
       )}
 
-      <div className="cartao overflow-x-auto">
-        <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead className="w-10">
-                {/* Marca só o que está NESTA PÁGINA. Marcar o que o filtro
-                    escondeu, ou o que está em outra página, seria excluir às
-                    cegas — e o botão ao lado exclui de verdade. */}
-                <Checkbox
-                  aria-label="Selecionar os leads desta página"
-                  checked={leadsDaPagina.length > 0 && leadsDaPagina.every((l) => selectedIds.includes(l.id))}
-                  onCheckedChange={(v) =>
-                    setSelectedIds(v ? leadsDaPagina.map((l) => l.id) : [])
-                  }
-                />
-              </TableHead>
-              {COLUMNS.filter((c) => visibleCols.includes(c.id)).map((c) => (
-                <TableHead key={c.id} className={c.id === 'contato' ? 'min-w-[240px]' : undefined}>
-                  {c.id === 'origem' ? originLabel : c.label}
-                </TableHead>
-              ))}
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {leadsQuery.isLoading ? (
-              <LoadingRows />
-            ) : leadsDaPagina.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={visibleCols.length + 2} className="h-32 text-center text-sm text-muted-foreground">
-                  Nenhum lead encontrado para os filtros atuais.
-                </TableCell>
-              </TableRow>
-            ) : (
-              leadsDaPagina.map((lead) => (
-                <LeadTableRow
-                  key={lead.id}
-                  lead={lead}
-                  currentUserId={currentUserId}
-                  visibleCols={visibleCols}
-                  stages={stages}
-                  selected={selectedIds.includes(lead.id)}
-                  onToggleSelect={() =>
-                    setSelectedIds((prev) =>
-                      prev.includes(lead.id) ? prev.filter((id) => id !== lead.id) : [...prev, lead.id],
-                    )
-                  }
-                  onDelete={podeExcluir ? () => setLeadToDelete(lead) : undefined}
-                  onOpen={() => setDetailLead(lead)}
-                />
-              ))
-            )}
-          </TableBody>
-        </Table>
+      <div className="cartao @container shrink-0">
+        {leadsQuery.isLoading ? (
+          <div className="space-y-2 p-4">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+        ) : leadsQuery.isError ? (
+          <Vazio titulo="Não deu para carregar os leads." texto="Confira a conexão e tente de novo." acao={<Button variant="outline" onClick={() => leadsQuery.refetch()}>Tentar de novo</Button>} />
+        ) : leads.length === 0 ? (
+          filtrando
+            ? <Vazio titulo="Nenhum lead com esses filtros." texto="Tire um filtro ou limpe tudo para ver a lista." acao={<Button variant="outline" onClick={limpar}>Limpar filtros</Button>} />
+            : <Vazio titulo="Nenhum lead ainda." texto="Os contatos de formulários, quizzes e anúncios aparecem aqui assim que chegam." />
+        ) : (
+          (() => {
+            const lista = {
+              leads: leadsDaPagina,
+              totalPorGrupo,
+              agora,
+              colunas: COLUMNS.filter((c) => visibleCols.includes(c.id)).map((c) => ({ id: c.id, label: c.id === 'origem' ? originLabel : c.label })),
+              etapas: stages,
+              nomeDe,
+              selecionados: selectedIds,
+              aoSelecionar: (id: string) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])),
+              aoSelecionarPagina: (marcar: boolean) => setSelectedIds(marcar ? leadsDaPagina.map((l) => l.id) : []),
+              aoAbrir: abrirFicha,
+              aoExcluir: podeExcluir ? (l: LeadRow) => setLeadToDelete(l) : undefined,
+            };
+            return (
+              <>
+                {/* Quem decide é a largura do cartão, não a da janela: o menu lateral come 256 px. */}
+                <div className="hidden overflow-x-auto @min-[820px]:block"><TabelaDeLeads {...lista} /></div>
+                <div className="@min-[820px]:hidden"><CartoesDeLeads {...lista} /></div>
+              </>
+            );
+          })()
+        )}
         <RodapeDaTabela
           total={leads.length}
           inicio={inicio}
@@ -614,7 +642,7 @@ function LeadsPage() {
       <LeadDetailDialog
         lead={detailLead}
         open={detailLead !== null}
-        onOpenChange={(o) => !o && setDetailLead(null)}
+        onOpenChange={(o) => !o && fecharFicha()}
         originLabel={originLabel}
         /* Mantém o lead em memória alinhado com o que foi salvo: sem isso,
            fechar e reabrir mostraria a etapa antiga até o refetch chegar. */
@@ -690,165 +718,6 @@ function LeadsPage() {
   );
 }
 
-function LeadTableRow({
-  lead, currentUserId, visibleCols, stages, selected, onToggleSelect, onDelete, onOpen,
-}: {
-  lead: LeadRow;
-  currentUserId: string | null;
-  visibleCols: string[];
-  stages: Stage[];
-  selected: boolean;
-  onToggleSelect: () => void;
-  /** Ausente quando a pessoa não pode excluir leads: o item nem aparece. */
-  onDelete?: () => void;
-  onOpen: () => void;
-}) {
-  const stage = stages.find(
-    (s) => s.id === (lead as { stage_id?: string | null }).stage_id,
-  ) ?? null;
-  const source = lead.source || lead.utm_source || 'direct';
-  const origin = getLeadOrigin(lead);
-  const city = getLeadCity(lead);
-  const ago = relativeTime(lead.created_at);
-  const assignedLabel = lead.assigned_to
-    ? lead.assigned_to === currentUserId ? 'Você' : `${lead.assigned_to.slice(0, 8)}…`
-    : '—';
-
-  const show = (id: string) => visibleCols.includes(id);
-
-  return (
-    <TableRow
-      className="group cursor-pointer transition-colors hover:bg-muted/60"
-      onDoubleClick={onOpen}
-      data-state={selected ? 'selected' : undefined}
-    >
-      {/* stopPropagation: sem isso, marcar a caixa contaria como clique na
-          linha e o duplo clique acabaria abrindo a ficha sem querer. */}
-      <TableCell className="w-10" onClick={(e) => e.stopPropagation()}>
-        <Checkbox
-          checked={selected}
-          onCheckedChange={onToggleSelect}
-          aria-label={`Selecionar ${getLeadDisplayName(lead)}`}
-        />
-      </TableCell>
-      {show('contato') && (
-        <TableCell>
-          {/* Nem <Link> nem onClick aqui, de propósito. O link navegava no
-              PRIMEIRO clique e o duplo clique nunca abria a ficha; com onClick,
-              o primeiro clique abria o modal e o segundo caía no overlay e
-              fechava. Abrir é responsabilidade do duplo clique na linha (e do
-              menu, pra quem usa teclado). */}
-          <div>
-            <div className="font-bold text-foreground">
-              {toTitleCase(getLeadDisplayName(lead)) || getLeadDisplayName(lead)}
-            </div>
-            <div className="text-xs font-medium text-muted-foreground">{lead.phone || lead.email || 'Sem contato informado'}</div>
-          </div>
-        </TableCell>
-      )}
-      {show('origem') && (
-        <TableCell>
-          {origin ? (
-            <span className="text-sm font-medium">{origin}</span>
-          ) : (
-            <span className="text-sm text-muted-foreground">—</span>
-          )}
-        </TableCell>
-      )}
-      {show('canal') && (
-        <TableCell>
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-            {source.toLowerCase().includes('meta') ? <Share2 className="h-4 w-4 text-muted-foreground" /> : <Globe className="h-4 w-4 text-muted-foreground" />}
-            {formatLabel(source)}
-          </div>
-        </TableCell>
-      )}
-      {show('cidade') && (
-        <TableCell>
-          {city ? (
-            <span
-              className="flex items-center gap-1.5 text-sm"
-              /* Cidade deduzida do DDD é um palpite: fica em tom mais fraco e
-                 o title explica de onde veio, pra ninguém tratar como certeza. */
-              title={city.inferred ? 'Deduzido do DDD do telefone' : undefined}
-            >
-              {city.inferred && <MapPin className="h-3 w-3 text-muted-foreground/60" />}
-              <span className={city.inferred ? 'text-muted-foreground' : 'font-medium'}>{city.label}</span>
-            </span>
-          ) : (
-            <span className="text-sm text-muted-foreground">—</span>
-          )}
-        </TableCell>
-      )}
-      {show('status') && (
-        <TableCell>
-          {/* Nome e cor da etapa real do funil, não o `status` cru. A tabela
-              mostrava "New" enquanto o pipeline dizia "Novo Lead" — dois nomes
-              para a mesma coisa, vindos de duas fontes diferentes. */}
-          {stage ? (
-            <Badge
-              variant="outline"
-              style={{ borderColor: `${stage.color}55`, backgroundColor: `${stage.color}14`, color: stage.color }}
-            >
-              {stage.name}
-            </Badge>
-          ) : (
-            <Badge variant="secondary">Sem etapa</Badge>
-          )}
-        </TableCell>
-      )}
-      {show('atribuido') && (
-        <TableCell className="text-xs font-semibold">
-          {lead.assigned_to ? (
-            <Badge variant={lead.assigned_to === currentUserId ? 'default' : 'outline'}>{assignedLabel}</Badge>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          )}
-        </TableCell>
-      )}
-      {show('criado') && (
-        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-          <div className="font-medium text-foreground">{formatDateTime(lead.created_at)}</div>
-          {ago && <div>{ago}</div>}
-        </TableCell>
-      )}
-      <TableCell className="text-right">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8 opacity-100 lg:opacity-0 lg:group-hover:opacity-100">
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onOpen} className="gap-2">
-              <Eye className="h-4 w-4" />
-              Ver ficha
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild className="gap-2">
-              <Link to="/leads/$id" params={{ id: lead.id }}>
-                <ExternalLink className="h-4 w-4" />
-                Abrir página completa
-              </Link>
-            </DropdownMenuItem>
-            {/* Era "Arquivar", que gravava status='archived' e sumia com o
-                lead sem nenhuma tela pra encontrá-lo de volta — um beco sem
-                saída. Virou exclusão de verdade, com confirmação. */}
-            {onDelete && (
-              <DropdownMenuItem
-                onClick={onDelete}
-                className="gap-2 text-destructive focus:text-destructive"
-              >
-                <Trash2 className="h-4 w-4" />
-                Excluir
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </TableCell>
-    </TableRow>
-  );
-}
-
 function LeadField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
@@ -858,45 +727,15 @@ function LeadField({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-function MetricCard({ label, value, suffix = '' }: { label: string; value: number; suffix?: string }) {
+/** Lista sem linhas: diz o que houve e o que fazer. */
+function Vazio({ titulo, texto, acao }: { titulo: string; texto: string; acao?: ReactNode }) {
   return (
-    <div className="cartao p-5">
-      <NumeroHeroi rotulo={label} valor={`${value}${suffix}`} />
+    <div className="grid justify-items-center gap-2 px-[21px] py-[55px] text-center">
+      <p className="text-sm font-semibold">{titulo}</p>
+      <p className="max-w-[34ch] text-[13px] text-muted-foreground">{texto}</p>
+      {acao && <div className="mt-2">{acao}</div>}
     </div>
   );
-}
-
-function LoadingRows() {
-  return (
-    <>
-      {[0, 1, 2, 3].map((row) => (
-        <TableRow key={`loading-lead-${row}`}>
-          <TableCell colSpan={8} className="p-4">
-            <Skeleton className="h-10 w-full" />
-          </TableCell>
-        </TableRow>
-      ))}
-    </>
-  );
-}
-
-/**
- * "Leads quentes" e "Score médio" saíram: vinham de valores fixos do
- * mapeamento, não de avaliação nenhuma, e mostravam 0 e 0/100 pra todo mundo.
- * No lugar entram contagens que respondem perguntas reais do dia a dia —
- * quantos chegaram hoje e quantos ninguém pegou ainda.
- */
-function buildMetrics(leads: LeadRow[]) {
-  const now = Date.now();
-  const dayInMs = 24 * 60 * 60 * 1000;
-  const weekInMs = 7 * dayInMs;
-
-  return {
-    total: leads.length,
-    today: leads.filter((lead) => now - new Date(lead.created_at).getTime() <= dayInMs).length,
-    newThisWeek: leads.filter((lead) => now - new Date(lead.created_at).getTime() <= weekInMs).length,
-    unassigned: leads.filter((lead) => !lead.assigned_to).length,
-  };
 }
 
 function setFormField(field: keyof LeadFormState, value: string, setForm: Dispatch<SetStateAction<LeadFormState>>) {
@@ -909,41 +748,6 @@ function formatLabel(value: string): string {
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(new Date(value));
-}
-
-/**
- * Filtro da barra de leads.
- *
- * O gatilho mostra o NOME DO CAMPO quando nada está filtrado e o VALOR quando
- * está. Antes mostrava o texto do item selecionado — "Todos os vendedores",
- * "Todos os formulários" — que não cabia na largura e saía cortado, e ainda
- * fazia filtro ligado e desligado parecerem iguais.
- */
-function FiltroSelect({
-  valor, aoMudar, campo, rotuloAtivo, children,
-}: {
-  valor: string;
-  aoMudar: (v: string) => void;
-  campo: string;
-  /** Ausente = nada filtrado. Presente = o que está filtrado, em texto curto. */
-  rotuloAtivo?: string;
-  children: ReactNode;
-}) {
-  const ativo = valor !== 'all';
-  return (
-    <Select value={valor} onValueChange={aoMudar}>
-      <SelectTrigger
-        aria-label={campo}
-        className={`h-10 gap-2 ${ativo ? 'border-primary/40 bg-primary/[0.04]' : ''}`}
-      >
-        <Filter className={`h-3.5 w-3.5 shrink-0 ${ativo ? 'text-primary' : 'text-muted-foreground'}`} />
-        <SelectValue>
-          <span className="truncate">{ativo ? (rotuloAtivo ?? campo) : campo}</span>
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>{children}</SelectContent>
-    </Select>
-  );
 }
 
 /**
@@ -974,7 +778,7 @@ function RodapeDaTabela({
         </span>
         <span className="text-muted-foreground/50">·</span>
         <Select value={String(porPagina)} onValueChange={(v) => aoMudarPorPagina(Number(v))}>
-          <SelectTrigger className="h-7 w-[4.5rem] text-xs" aria-label="Leads por página">
+          <SelectTrigger className="h-11 w-[4.5rem] text-xs md:h-7" aria-label="Leads por página">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -988,7 +792,7 @@ function RodapeDaTabela({
 
       <div className="flex items-center gap-1">
         <Button
-          variant="outline" size="sm" className="h-8 px-2.5"
+          variant="outline" size="sm" className="h-11 min-w-11 px-2.5 md:h-8 md:min-w-0" aria-label="Página anterior"
           disabled={pagina <= 1}
           onClick={() => aoMudarPagina(pagina - 1)}
         >
@@ -999,7 +803,7 @@ function RodapeDaTabela({
           {pagina} / {totalPaginas}
         </span>
         <Button
-          variant="outline" size="sm" className="h-8 px-2.5"
+          variant="outline" size="sm" className="h-11 min-w-11 px-2.5 md:h-8 md:min-w-0" aria-label="Próxima página"
           disabled={pagina >= totalPaginas}
           onClick={() => aoMudarPagina(pagina + 1)}
         >
