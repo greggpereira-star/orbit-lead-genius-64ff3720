@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { contarLeadsPorFormulario } from "./meta-contagem.server";
+import { contarEventosComFalha, contarLeadsPorFormulario, contarLeadsRecebidos } from "./meta-contagem.server";
 
 function adminFalso(respostas: Record<string, { count: number | null; error: unknown }>) {
   const consultas: Array<{ selecao: unknown[]; filtros: unknown[][] }> = [];
@@ -48,5 +48,46 @@ describe("leads por formulário", () => {
     const tela = readFileSync("src/routes/_app.integrations.meta.tsx", "utf8");
     expect(tela).toContain('{f.leads_no_sistema ?? "—"}');
     expect(tela).not.toContain("f.leads_count");
+  });
+});
+
+describe("leads recebidos (topo da tela)", () => {
+  function admin(resposta: { count: number | null; error: unknown }) {
+    const chamadas: unknown[][] = [];
+    const cadeia = {
+      select: (...a: unknown[]) => (chamadas.push(["select", ...a]), cadeia),
+      eq: (c: string, v: unknown) => {
+        chamadas.push(["eq", c, v]);
+        // A consulta termina no segundo filtro.
+        return chamadas.length === 3 ? Promise.resolve(resposta) : cadeia;
+      },
+    };
+    return { admin: { from: (t: string) => (chamadas.length = 0, expect(t).toBe("meta_lead_events"), cadeia) }, chamadas };
+  }
+  it("conta no banco todos os eventos processados da empresa, sem teto", async () => {
+    const a = admin({ count: 1787, error: null });
+    expect(await contarLeadsRecebidos(a.admin, "C1")).toBe(1787);
+    expect(a.chamadas).toEqual([
+      ["select", "id", { count: "exact", head: true }],
+      ["eq", "company_id", "C1"],
+      ["eq", "status", "processed"],
+    ]);
+  });
+  it("as falhas também são contadas no banco, só as 'failed'", async () => {
+    const a = admin({ count: 1, error: null });
+    expect(await contarEventosComFalha(a.admin, "C1")).toBe(1);
+    expect(a.chamadas.at(-1)).toEqual(["eq", "status", "failed"]);
+  });
+  it("o aviso de falha usa o total do banco", () => {
+    const tela = readFileSync("src/routes/_app.integrations.meta.tsx", "utf8");
+    expect(tela).toContain("failedEvents: data?.eventosComFalha ??");
+  });
+  it("falha na contagem vira 'não sei', não zero", async () => {
+    expect(await contarLeadsRecebidos(admin({ count: null, error: { message: "x" } }).admin, "C1")).toBeNull();
+  });
+  it("a tela mostra o total, e não a contagem da amostra de eventos", () => {
+    const tela = readFileSync("src/routes/_app.integrations.meta.tsx", "utf8");
+    expect(tela).toContain('{data?.leadsRecebidos ?? "—"}');
+    expect(tela).not.toContain("leadsReceived");
   });
 });

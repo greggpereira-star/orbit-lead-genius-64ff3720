@@ -459,11 +459,11 @@ function MetaIntegrationsPage() {
 
     return {
       lastSyncAt,
-      leadsReceived: events.filter((e) => e.status === "processed").length,
-      failedEvents: events.filter((e) => e.status !== "processed").length,
+      // Total do banco; a amostra só vale se a contagem falhar. "Ignorado" não é falha.
+      failedEvents: data?.eventosComFalha ?? events.filter((e) => e.status === "failed").length,
       failedJobs: jobs.filter((j) => j.status === "failed").length,
     };
-  }, [events, jobs]);
+  }, [events, jobs, data?.eventosComFalha]);
 
   const unconfiguredCount = useMemo(
     () => filteredForms.filter((f: any) => !f.mapping).length,
@@ -709,7 +709,7 @@ function MetaIntegrationsPage() {
               <span className="flex items-center gap-2">
                 <Database className="h-4 w-4 text-muted-foreground" />
                 <span className="text-muted-foreground">Leads recebidos:</span>
-                <span className="font-medium tabular-nums">{syncSummary.leadsReceived}</span>
+                <span className="font-medium tabular-nums">{data?.leadsRecebidos ?? "—"}</span>
               </span>
               {daysLeft != null && (
                 <span className="flex items-center gap-2">

@@ -701,6 +701,7 @@ export const reprocessarLeadsFalhados = createServerFn({ method: "POST" })
     }
 
     const { processMetaLeadEvent } = await import("@/lib/meta-lead-processor.server");
+    const { dataDoPreenchimento } = await import("@/lib/meta-data-do-preenchimento");
 
     let recuperados = 0;
     let ignorados = 0;
@@ -709,7 +710,7 @@ export const reprocessarLeadsFalhados = createServerFn({ method: "POST" })
 
     for (const ev of eventos as Array<{
       id: string; leadgen_id: string; page_id: string;
-      form_id: string | null; ad_id: string | null; raw_payload: unknown;
+      form_id: string | null; ad_id: string | null; raw_payload: unknown; received_at: string;
     }>) {
       try {
         const r = await processMetaLeadEvent(supabaseAdmin, {
@@ -717,6 +718,7 @@ export const reprocessarLeadsFalhados = createServerFn({ method: "POST" })
           pageId: ev.page_id,
           formId: ev.form_id ?? undefined,
           adId: ev.ad_id ?? undefined,
+          createdTime: dataDoPreenchimento(ev.raw_payload, ev.received_at),
           rawPayload: ev.raw_payload,
         });
         if (r.status === "processed") recuperados += 1;

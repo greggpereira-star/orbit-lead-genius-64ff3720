@@ -46,6 +46,7 @@ export const Route = createFileRoute('/api/public/cron/meta-reprocess-failed')({
 
         const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
         const { processMetaLeadEvent } = await import('@/lib/meta-lead-processor.server');
+        const { dataDoPreenchimento } = await import('@/lib/meta-data-do-preenchimento');
         const admin = supabaseAdmin as any;
 
         const { data: falhos, error } = await admin
@@ -72,9 +73,7 @@ export const Route = createFileRoute('/api/public/cron/meta-reprocess-failed')({
               pageId: ev.page_id || v.page_id,
               formId: ev.form_id ?? v.form_id ?? undefined,
               adId: ev.ad_id ?? v.ad_id ?? undefined,
-              createdTime: v.created_time
-                ? new Date(Number(v.created_time) * 1000).toISOString()
-                : ev.created_at,
+              createdTime: dataDoPreenchimento(ev.raw_payload, ev.created_at),
               rawPayload: ev.raw_payload,
             });
 

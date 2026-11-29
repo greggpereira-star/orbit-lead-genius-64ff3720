@@ -273,7 +273,7 @@ export const getMetaConnection = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .limit(1)
       .maybeSingle();
-    if (!mem?.company_id) return { connection: null, pages: [], recentEvents: [] };
+    if (!mem?.company_id) return { connection: null, pages: [], recentEvents: [], leadsRecebidos: null, eventosComFalha: null };
 
     // Colunas explícitas, NUNCA `select("*")`.
     //
@@ -283,7 +283,8 @@ export const getMetaConnection = createServerFn({ method: "GET" })
     // leads e os dados de anúncio do cliente. Listar coluna a coluna é o que
     // impede uma coluna sensível nova de vazar sozinha no dia em que alguém a
     // adicionar na tabela.
-    const [connRes, pagesRes, eventsRes] = await Promise.all([
+    const { contarLeadsRecebidos, contarEventosComFalha } = await import("@/lib/meta-contagem.server");
+    const [connRes, pagesRes, eventsRes, leadsRecebidos, eventosComFalha] = await Promise.all([
       supabaseAdmin
         .from("meta_lead_connections")
         .select("id, company_id, meta_user_id, meta_user_name, token_expires_at, granted_scopes, status, connected_by, created_at, updated_at")
@@ -300,12 +301,17 @@ export const getMetaConnection = createServerFn({ method: "GET" })
         .eq("company_id", mem.company_id)
         .order("received_at", { ascending: false })
         .limit(25),
+      // A lista acima é uma amostra; os totais não podem sair dela.
+      contarLeadsRecebidos(supabaseAdmin, mem.company_id),
+      contarEventosComFalha(supabaseAdmin, mem.company_id),
     ]);
 
     return {
       connection: connRes.data ?? null,
       pages: pagesRes.data ?? [],
       recentEvents: eventsRes.data ?? [],
+      leadsRecebidos,
+      eventosComFalha,
     };
   });
 
