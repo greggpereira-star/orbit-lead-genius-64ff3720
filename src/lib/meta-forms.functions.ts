@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { empresaQueAdministra } from "@/lib/acessoPorEmpresa";
 
 /**
  * Resolve the caller's company id via memberships.
@@ -46,7 +47,7 @@ export const syncMetaLeadForms = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const trace_id = newTraceId();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { data: page } = await supabaseAdmin
       .from("meta_lead_pages")
@@ -234,7 +235,15 @@ export const saveMetaFormMapping = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => mappingSchema.parse(raw))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
+
+    // O servidor vai chamar este endereço com os dados do lead: nada de rede interna.
+    const destino = data.external_crm_config?.webhook_url;
+    if (typeof destino === "string" && destino.trim()) {
+      const { validarDestinoDeWebhook } = await import("@/lib/redeSegura.server");
+      const conferido = await validarDestinoDeWebhook(destino.trim());
+      if (!conferido.ok) throw new Error(`Webhook do CRM recusado: ${conferido.motivo}.`);
+    }
 
     const row = {
       company_id: companyId,
@@ -280,7 +289,7 @@ export const bulkSetMetaFormStage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     // A etapa precisa ser da própria empresa: um id de outro tenant deixaria o
     // lead apontando pra uma coluna que este board nunca mostra.
@@ -320,7 +329,7 @@ export const deleteMetaFormMapping = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => z.object({ id: z.string().uuid() }).parse(raw))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { error } = await supabaseAdmin
       .from("meta_form_mappings")
@@ -341,7 +350,7 @@ export const deactivateMetaForm = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => z.object({ formId: z.string().min(1) }).parse(raw))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { error } = await supabaseAdmin
       .from("meta_lead_forms")
@@ -362,7 +371,7 @@ export const bulkDeactivateMetaForms = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => z.object({ formIds: z.array(z.string()) }).parse(raw))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { error } = await supabaseAdmin
       .from("meta_lead_forms")
@@ -383,7 +392,7 @@ export const reactivateMetaForm = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => z.object({ formId: z.string().min(1) }).parse(raw))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { error } = await supabaseAdmin
       .from("meta_lead_forms")
@@ -404,7 +413,7 @@ export const bulkReactivateMetaForms = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => z.object({ formIds: z.array(z.string()) }).parse(raw))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { error } = await supabaseAdmin
       .from("meta_lead_forms")
@@ -468,7 +477,7 @@ export const importMetaFormLeads = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const trace_id = newTraceId();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
     const since = normalizeDateBoundary(data.since, false);
     const until = normalizeDateBoundary(data.until, true);
 
@@ -636,7 +645,7 @@ export const retryMetaImportJob = createServerFn({ method: "POST" })
   .inputValidator((raw: unknown) => z.object({ jobId: z.string().uuid() }).parse(raw))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { data: job, error: jobError } = await supabaseAdmin
       .from("meta_lead_import_jobs")
@@ -682,7 +691,7 @@ export const reprocessarLeadsFalhados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const companyId = await resolveCompanyId(supabaseAdmin, context.userId);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { data: eventos, error } = await supabaseAdmin
       .from("meta_lead_events")

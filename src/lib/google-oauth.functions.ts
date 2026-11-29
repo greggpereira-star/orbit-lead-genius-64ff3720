@@ -16,6 +16,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { exigirPapel, type Exigencia } from '@/lib/acessoPorEmpresa';
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -148,11 +149,18 @@ async function verifyState(state: string): Promise<{ companyId: string }> {
   return { companyId: dados.companyId };
 }
 
+/** O `companyId` vem do navegador: antes de usar, conferir o vínculo de quem pede. */
+async function conferirAcesso(userId: string, companyId: string, quem: Exigencia): Promise<void> {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  await exigirPapel(supabaseAdmin, userId, companyId, quem);
+}
+
 /** Monta a URL de consentimento. O navegador só recebe isto. */
 export const getGoogleAdsAuthUrl = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) => z.object({ companyId: z.string().uuid() }).parse(raw))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await conferirAcesso(context.userId, data.companyId, 'administrar');
     const clientId = readEnv('GOOGLE_CLIENT_ID');
     if (!clientId) throw new Error('GOOGLE_CLIENT_ID não configurado no servidor.');
 
@@ -179,12 +187,14 @@ export const exchangeGoogleAdsCode = createServerFn({ method: 'POST' })
   .inputValidator((raw: unknown) =>
     z.object({ code: z.string().min(1), state: z.string().min(1) }).parse(raw),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const clientId = readEnv('GOOGLE_CLIENT_ID');
     const clientSecret = readEnv('GOOGLE_CLIENT_SECRET');
     if (!clientId || !clientSecret) throw new Error('Credenciais Google ausentes no servidor.');
 
     const { companyId } = await verifyState(data.state);
+    // A assinatura prova de onde o `state` saiu; quem o devolve também precisa administrar.
+    await conferirAcesso(context.userId, companyId, 'administrar');
 
     const res = await fetch(GOOGLE_TOKEN_URL, {
       method: 'POST',
@@ -248,7 +258,8 @@ export const exchangeGoogleAdsCode = createServerFn({ method: 'POST' })
 export const getGoogleAdsStatus = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) => z.object({ companyId: z.string().uuid() }).parse(raw))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await conferirAcesso(context.userId, data.companyId, 'ver');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data: linha } = await supabaseAdmin
       .from('integrations')
@@ -314,7 +325,8 @@ async function getAccessToken(companyId: string): Promise<string> {
 export const listGoogleAdsAccounts = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) => z.object({ companyId: z.string().uuid() }).parse(raw))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await conferirAcesso(context.userId, data.companyId, 'administrar');
     const devToken = readEnv('GOOGLE_ADS_DEVELOPER_TOKEN');
     if (!devToken) throw new Error('GOOGLE_ADS_DEVELOPER_TOKEN não configurado no servidor.');
 
@@ -396,7 +408,8 @@ export const listGoogleAdsConversionActions = createServerFn({ method: 'POST' })
       })
       .parse(raw),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await conferirAcesso(context.userId, data.companyId, 'administrar');
     const devToken = readEnv('GOOGLE_ADS_DEVELOPER_TOKEN');
     if (!devToken) throw new Error('GOOGLE_ADS_DEVELOPER_TOKEN não configurado no servidor.');
     const accessToken = await getAccessToken(data.companyId);

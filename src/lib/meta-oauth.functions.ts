@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { podeAdministrar } from "@/lib/whatsapp/papeis";
+import { empresaEPapel, empresaQueAdministra } from "@/lib/acessoPorEmpresa";
 import { planejarSelecao } from "@/lib/meta-paginas";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -101,19 +102,13 @@ export const startMetaOAuth = createServerFn({ method: "POST" })
     if (!stateSecret) throw new Error("META_OAUTH_STATE_SECRET ausente.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: mem } = await supabaseAdmin
-      .from("memberships")
-      .select("company_id")
-      .eq("user_id", context.userId)
-      .limit(1)
-      .maybeSingle();
-    if (!mem?.company_id) throw new Error("Usuário sem empresa vinculada.");
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const nonce = randomBytes(16).toString("hex");
     const issuedAt = Date.now();
     const origin = resolveOAuthOrigin(data?.origin);
     const originToken = Buffer.from(origin).toString("base64url");
-    const payload = `${context.userId}.${mem.company_id}.${nonce}.${issuedAt}.${originToken}`;
+    const payload = `${context.userId}.${companyId}.${nonce}.${issuedAt}.${originToken}`;
     const sig = createHmac("sha256", stateSecret).update(payload).digest("hex");
     const state = Buffer.from(`${payload}.${sig}`).toString("base64url");
 
@@ -123,7 +118,7 @@ export const startMetaOAuth = createServerFn({ method: "POST" })
       resolvedOrigin: origin,
       redirectUri,
       userId: context.userId,
-      companyId: mem.company_id,
+      companyId,
     });
     const url = new URL(META_OAUTH_DIALOG);
     url.searchParams.set("client_id", appId);
@@ -169,11 +164,15 @@ export const completeMetaOAuth = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: membership } = await supabaseAdmin
       .from("memberships")
-      .select("id")
+      .select("role")
       .eq("user_id", userId)
       .eq("company_id", companyId)
       .maybeSingle();
     if (!membership) throw new Error("Vínculo do usuário com a empresa não encontrado.");
+    // O papel pode ter mudado entre o início da conexão e a volta do Facebook.
+    if (!podeAdministrar(String(membership.role ?? ""))) {
+      throw new Error("Apenas dono ou administrador pode conectar a Meta.");
+    }
 
     const { exchangeCodeForToken, exchangeForLongLivedToken, getMe, listUserPages } = await import(
       "@/lib/meta-graph.server"
@@ -325,30 +324,6 @@ export interface PaginaCandidata {
   selecionada: boolean;
   /** Já pertence a OUTRA empresa: não pode ser escolhida aqui. */
   deOutraEmpresa: boolean;
-}
-
-/**
- * A empresa do usuário no Meta, resolvida do MESMO jeito que as demais funções deste arquivo
- * (primeiro vínculo, sem ordem), para a tela e a escolha de páginas mirarem sempre a mesma empresa.
- * Não usa `papelNaEmpresa`: ele ordena, e quem tem dois vínculos (cadastro duplicado) cairia em
- * outra empresa que a das conexões já gravadas.
- */
-async function empresaEPapel(admin: any, userId: string): Promise<{ companyId: string; role: string }> {
-  const { data: mem } = await admin
-    .from("memberships")
-    .select("company_id")
-    .eq("user_id", userId)
-    .limit(1)
-    .maybeSingle();
-  if (!mem?.company_id) throw new Error("Usuário sem empresa vinculada.");
-  const { data: papel } = await admin
-    .from("memberships")
-    .select("role")
-    .eq("user_id", userId)
-    .eq("company_id", mem.company_id)
-    .limit(1)
-    .maybeSingle();
-  return { companyId: mem.company_id as string, role: String(papel?.role ?? "viewer") };
 }
 
 async function conexaoDaEmpresa(admin: any, companyId: string) {
@@ -533,18 +508,12 @@ export const setPageSubscription = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: mem } = await supabaseAdmin
-      .from("memberships")
-      .select("company_id")
-      .eq("user_id", context.userId)
-      .limit(1)
-      .maybeSingle();
-    if (!mem?.company_id) throw new Error("Empresa não encontrada.");
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
 
     const { data: page } = await supabaseAdmin
       .from("meta_lead_pages")
       .select("page_access_token")
-      .eq("company_id", mem.company_id)
+      .eq("company_id", companyId)
       .eq("page_id", data.pageId)
       .maybeSingle();
     if (!page) throw new Error("Página não encontrada.");
@@ -559,7 +528,7 @@ export const setPageSubscription = createServerFn({ method: "POST" })
       for (const f of forms) {
         await supabaseAdmin.from("meta_lead_forms").upsert(
           {
-            company_id: mem.company_id,
+            company_id: companyId,
             page_id: data.pageId,
             form_id: f.id,
             form_name: f.name,
@@ -572,14 +541,14 @@ export const setPageSubscription = createServerFn({ method: "POST" })
       await supabaseAdmin
         .from("meta_lead_pages")
         .update({ subscribed: true, subscribed_at: new Date().toISOString() })
-        .eq("company_id", mem.company_id)
+        .eq("company_id", companyId)
         .eq("page_id", data.pageId);
     } else {
       await unsubscribePageFromLeadgen(data.pageId, page.page_access_token);
       await supabaseAdmin
         .from("meta_lead_pages")
         .update({ subscribed: false, subscribed_at: null })
-        .eq("company_id", mem.company_id)
+        .eq("company_id", companyId)
         .eq("page_id", data.pageId);
     }
 
@@ -592,13 +561,7 @@ export const disconnectMeta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: mem } = await supabaseAdmin
-      .from("memberships")
-      .select("company_id")
-      .eq("user_id", context.userId)
-      .limit(1)
-      .maybeSingle();
-    if (!mem?.company_id) throw new Error("Empresa não encontrada.");
-    await supabaseAdmin.from("meta_lead_connections").delete().eq("company_id", mem.company_id);
+    const companyId = await empresaQueAdministra(supabaseAdmin, context.userId);
+    await supabaseAdmin.from("meta_lead_connections").delete().eq("company_id", companyId);
     return { ok: true };
   });

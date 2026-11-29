@@ -469,16 +469,26 @@ interface ExternalCrmDispatch {
  * The call is best-effort; failures are logged in `meta_lead_events.error_message`
  * but do not fail the lead ingestion pipeline.
  */
-async function dispatchExternalCrm(admin: Admin, opts: ExternalCrmDispatch): Promise<void> {
-  const url = typeof opts.config.webhook_url === "string" ? opts.config.webhook_url : null;
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (typeof opts.config.auth_header === "string" && typeof opts.config.auth_value === "string") {
-    headers[opts.config.auth_header] = opts.config.auth_value;
-  }
+export async function dispatchExternalCrm(admin: Admin, opts: ExternalCrmDispatch): Promise<void> {
+  const url = typeof opts.config.webhook_url === "string" ? opts.config.webhook_url.trim() : "";
   if (!url) return;
   try {
-    await fetch(url, {
+    // Configurado por gente da empresa e chamado pelo servidor: entrada não confiável.
+    const { validarDestinoDeWebhook, cabecalhoPermitido } = await import("./redeSegura.server");
+    const destino = await validarDestinoDeWebhook(url);
+    if (!destino.ok) {
+      console.warn(JSON.stringify({ scope: "meta-crm", msg: "destino_recusado", motivo: destino.motivo, company_id: opts.companyId }));
+      return;
+    }
+    const { auth_header: nome, auth_value: valor } = opts.config;
+    const headers: Record<string, string> =
+      typeof nome === "string" && typeof valor === "string" && cabecalhoPermitido(nome)
+        ? { [nome.trim()]: valor.replace(/[\r\n]/g, " "), "content-type": "application/json" }
+        : { "content-type": "application/json" };
+    await fetch(destino.url, {
       method: "POST",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
       headers,
       body: JSON.stringify({
         provider: opts.provider,

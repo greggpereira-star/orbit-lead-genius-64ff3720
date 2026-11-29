@@ -6,32 +6,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { podeAdministrar, podeAtender } from '@/lib/whatsapp/papeis';
-
-/**
- * Confere que o usuário pertence à empresa e tem o papel exigido.
- *
- * O middleware só prova que há uma sessão válida; não diz de quem são os dados.
- * Estas funções usam a chave de serviço (ignora RLS), então sem esta conferência
- * qualquer usuário logado podia mexer na empresa de outro bastando informar o id.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function exigirPapel(
-  admin: any,
-  userId: string,
-  companyId: string,
-  quem: 'administrar' | 'atender',
-): Promise<void> {
-  const { data } = await admin
-    .from('memberships')
-    .select('role')
-    .eq('user_id', userId)
-    .eq('company_id', companyId)
-    .maybeSingle();
-  const papel = String(data?.role ?? '');
-  const ok = quem === 'administrar' ? podeAdministrar(papel) : podeAtender(papel);
-  if (!ok) throw new Error('Sem permissão para esta empresa.');
-}
+import { exigirPapel } from '@/lib/acessoPorEmpresa';
 
 /** Empresa de um lead, para conferir o acesso antes de agir sobre ele. */
 async function empresaDoLead(admin: any, leadId: string): Promise<string> {
