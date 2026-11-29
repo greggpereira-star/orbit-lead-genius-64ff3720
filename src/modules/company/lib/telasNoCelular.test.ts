@@ -34,6 +34,14 @@ describe("telas no celular", () => {
     expect(rota).toContain("block w-full text-sm border-collapse md:table");
     expect(rota).toContain("hidden md:table-header-group");
   });
+  it("a ficha do lead cabe na tela e nome comprido não a alarga", () => {
+    const ficha = ler("src/modules/crm/components/LeadDetailDialog.tsx");
+    expect(ficha).toContain("flex max-h-[96dvh] max-w-[64rem] flex-col");
+    expect(ficha).toContain("flex h-[82vh] min-h-0 flex-col");
+    expect(ficha).toContain("line-clamp-2 max-w-[calc(100%+0.5rem)] break-words");
+    // Grade sem coluna declarada cresce até o conteúdo e corta o texto.
+    expect(ficha).not.toMatch(/className="grid (?!grid-cols-)/);
+  });
   it("o chat mostra lista OU conversa, não abre conversa sozinho no celular e não esconde falha", () => {
     const rota = ler("src/routes/_app.inbox.tsx");
     expect(rota).toContain("lg:grid-cols-[320px_minmax(0,1fr)]");

@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useMemo, useState } from 'react';
@@ -34,7 +34,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/core/auth/hooks/useAuth';
 import type { Json } from '@/integrations/supabase/types';
 import { supabase } from '@/lib/supabase';
+import { podeAdministrar } from '@/lib/whatsapp/papeis';
 import { reprocessCvcrmDlqEntry } from '@/modules/cvcrm/services/dlq.functions';
+import { nomeDaConexao, nomeDoEnvio, nomeDoNivel } from '@/modules/observability/lib/rotulos';
 
 export const Route = createFileRoute('/_app/observability')({
   component: ObservabilityPage,
@@ -126,7 +128,41 @@ async function fetchObservabilityData(companyId: string): Promise<ObservabilityD
   };
 }
 
+/**
+ * Esconder do menu não basta: o endereço continua digitável. A conferência fica
+ * antes de qualquer consulta, então quem não administra nem chega a buscar nada.
+ */
 function ObservabilityPage() {
+  const { membership } = useAuth();
+
+  if (!membership) {
+    return (
+      <p role="status" className="flex items-center gap-2 py-16 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        Conferindo seu acesso…
+      </p>
+    );
+  }
+
+  if (!podeAdministrar(membership.role)) {
+    return (
+      <div className="mx-auto max-w-md py-16 text-center">
+        <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+        <h1 className="text-xl font-bold text-foreground">Tela restrita</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          A saúde do sistema é visível apenas para dono e administrador da empresa.
+        </p>
+        <Button asChild className="mt-6 h-11">
+          <Link to="/dashboard">Ir para o Dashboard</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return <SaudeDoSistema />;
+}
+
+function SaudeDoSistema() {
   const auth = useAuth();
   const { company } = auth;
   const companyId = company?.id;
@@ -157,7 +193,7 @@ function ObservabilityPage() {
       }
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : 'Falha ao reprocessar item da DLQ.');
+      toast.error(error instanceof Error ? error.message : 'Não foi possível reenviar este item.');
     },
   });
 
@@ -166,6 +202,8 @@ function ObservabilityPage() {
   const dlq = data?.dlq ?? [];
   const systemLogs = data?.systemLogs ?? [];
   const summary = buildDeliverySummary(deliveries, dlq.length, data?.cvcrmStatus ?? 'disconnected');
+  // Sem dados, zero falhas não quer dizer "tudo normal": a tela não pode afirmar isso.
+  const semDados = observabilityQuery.isError && !data;
 
   const filteredDeliveries = useMemo(() => {
     if (deliveryStatusFilter === 'all') return deliveries;
@@ -175,37 +213,45 @@ function ObservabilityPage() {
   return (
     <div className="space-y-6">
 
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Observability Center</h1>
-          <p className="text-muted-foreground text-sm font-medium">Saúde do sistema em tempo real e rastreio das autenticações.</p>
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Saúde do sistema</h1>
+          <p className="text-muted-foreground text-sm font-medium">Envios ao CV.CRM, registros do sistema e dados desta sessão.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => observabilityQuery.refetch()} className="gap-2 font-bold">
             <RefreshCcw className="h-4 w-4" />
-            Sync Metrics
+            Atualizar
           </Button>
         </div>
       </div>
 
+      {observabilityQuery.error ? (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Não foi possível carregar estes dados</AlertTitle>
+          <AlertDescription>{observabilityQuery.error.message}</AlertDescription>
+        </Alert>
+      ) : null}
+
       <Tabs defaultValue="system" className="w-full">
         <TabsList className="grid w-full max-w-2xl grid-cols-3">
-          <TabsTrigger value="system">Saúde do sistema</TabsTrigger>
-          <TabsTrigger value="cvcrm">CV.CRM Delivery</TabsTrigger>
-          <TabsTrigger value="auth">Auth Forensic</TabsTrigger>
+          <TabsTrigger value="system">Visão geral</TabsTrigger>
+          <TabsTrigger value="cvcrm">CV.CRM</TabsTrigger>
+          <TabsTrigger value="auth">Sessão</TabsTrigger>
         </TabsList>
 
         <TabsContent value="system" className="space-y-6 pt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {summary.map((item) => <HealthCard key={item.label} item={item} isLoading={observabilityQuery.isLoading} />)}
+            {semDados ? null : summary.map((item) => <HealthCard key={item.label} item={item} isLoading={observabilityQuery.isLoading} />)}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card className="border-none shadow-sm">
+          {semDados ? null : <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="min-w-0 border-none shadow-sm">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Activity className="h-5 w-5 text-primary" />
-                  Fluxo de registros do sistema
+                  Registros recentes do sistema
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -217,51 +263,42 @@ function ObservabilityPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 font-bold">
                   <AlertTriangle className="h-5 w-5 text-destructive" />
-                  DLQ Monitor
+                  Fila de falhas
                 </CardTitle>
-                <CardDescription>Falhas definitivas de entrega CV.CRM aguardando análise.</CardDescription>
+                <CardDescription>Envios ao CV.CRM que falharam de vez e esperam análise.</CardDescription>
               </CardHeader>
               <CardContent>
                 <DlqSummary dlq={dlq} isLoading={observabilityQuery.isLoading} />
               </CardContent>
             </Card>
-          </div>
+          </div>}
         </TabsContent>
 
         <TabsContent value="cvcrm" className="space-y-6 pt-4">
-          {observabilityQuery.error ? (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Falha ao carregar observabilidade</AlertTitle>
-              <AlertDescription>{observabilityQuery.error.message}</AlertDescription>
-            </Alert>
-          ) : null}
-
+          {semDados ? null : <>
           <Card className="border-none shadow-sm">
             <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <Server className="h-5 w-5 text-primary" />
-                  Entregas CV.CRM
+                  Envios ao CV.CRM
                 </CardTitle>
-                <CardDescription>Últimas tentativas, retries pendentes e envios concluídos.</CardDescription>
+                <CardDescription>Os 20 envios mais recentes: concluídos, com falha e à espera de nova tentativa.</CardDescription>
               </div>
               <div className="flex items-center gap-2">
                 <Select value={deliveryStatusFilter} onValueChange={setDeliveryStatusFilter}>
                   <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="Filtrar status" />
+                    <SelectValue placeholder="Filtrar situação" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Todos os status</SelectItem>
-                    <SelectItem value="success">Sucesso</SelectItem>
-                    <SelectItem value="sending">Enviando</SelectItem>
-                    <SelectItem value="retrying">Retentando</SelectItem>
-                    <SelectItem value="failed">Falhou</SelectItem>
-                    <SelectItem value="dead_letter">Dead letter</SelectItem>
+                    <SelectItem value="all">Todas as situações</SelectItem>
+                    {['success', 'sending', 'retrying', 'failed', 'dead_letter'].map((s) => (
+                      <SelectItem key={s} value={s}>{nomeDoEnvio(s)}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
                 <Badge variant={data?.cvcrmStatus === 'connected' ? 'default' : 'secondary'} className="uppercase">
-                  {data?.cvcrmStatus ?? 'loading'}
+                  {data ? nomeDaConexao(data.cvcrmStatus) : 'Carregando'}
                 </Badge>
               </div>
             </CardHeader>
@@ -274,9 +311,9 @@ function ObservabilityPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-destructive" />
-                Reprocessamento manual da DLQ
+                Reenviar falhas
               </CardTitle>
-              <CardDescription>Use após corrigir token, subdomínio, campos obrigatórios ou indisponibilidade da CV.CRM.</CardDescription>
+              <CardDescription>Use depois de corrigir token, subdomínio ou campos obrigatórios, ou quando o CV.CRM voltar.</CardDescription>
             </CardHeader>
             <CardContent>
               <DlqTable
@@ -288,27 +325,28 @@ function ObservabilityPage() {
               />
             </CardContent>
           </Card>
+          </>}
         </TabsContent>
 
 
         <TabsContent value="auth" className="space-y-6 pt-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="md:col-span-2 border-none shadow-sm">
+            <Card className="min-w-0 md:col-span-2 border-none shadow-sm">
               <CardHeader className="bg-muted/30 border-b">
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Fingerprint className="h-5 w-5 text-primary" />
-                  Live Session Context
+                  Sessão atual
                 </CardTitle>
-                <CardDescription>Inspeção da máquina de estados em tempo real</CardDescription>
+                <CardDescription>O que o sistema sabe sobre o seu acesso neste momento.</CardDescription>
               </CardHeader>
               <CardContent className="pt-6 space-y-6">
-                <div className="grid grid-cols-2 gap-8">
-                  <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
+                  <div className="min-w-0 space-y-4">
                     <div>
-                      <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">State Machine</label>
+                      <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Estado</label>
                       <div className="mt-1">
                         <Badge className={`text-lg px-4 py-1 font-black ${
-                          auth.state === 'READY' ? 'bg-[var(--sucesso)]' : 
+                          auth.state === 'READY' ? 'bg-[var(--sucesso)] text-white' : 
                           auth.state === 'ERROR' ? 'bg-destructive' : 'bg-primary animate-pulse'
                         }`}>
                           {auth.state}
@@ -316,35 +354,35 @@ function ObservabilityPage() {
                       </div>
                     </div>
                     <div>
-                      <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Trace Identification</label>
-                      <div className="mt-1 font-mono text-sm font-bold text-primary bg-primary/5 p-2 rounded border border-primary/10">
+                      <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">ID de rastreio</label>
+                      <div className="mt-1 font-mono text-sm font-bold text-primary bg-primary/5 p-2 rounded border border-primary/10 break-all">
                         {auth.traceId}
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="min-w-0 space-y-4">
                     <div>
-                      <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">User Identity</label>
+                      <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Usuário</label>
                       <div className="mt-2 flex items-center gap-3">
                          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
                            <User className="h-5 w-5 text-primary" />
                          </div>
                           <div className="min-w-0">
-                           <p className="text-sm font-bold leading-none">{auth.user?.name || 'Unidentified'}</p>
-                            <p className="mt-1 truncate text-[11px] text-muted-foreground">{auth.user?.email || 'No email associated'}</p>
+                           <p className="text-sm font-bold leading-none">{auth.user?.name || 'Sem nome'}</p>
+                            <p className="mt-1 truncate text-[11px] text-muted-foreground">{auth.user?.email || 'Sem e-mail'}</p>
                          </div>
                       </div>
                     </div>
                     <div>
-                      <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Tenant Resolution</label>
+                      <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Empresa</label>
                       <div className="mt-2 flex items-center gap-3">
                          <div className={`h-10 w-10 rounded-full flex items-center justify-center ${auth.company ? 'bg-[var(--sucesso-suave)] text-[var(--sucesso)]' : 'bg-destructive/10 text-destructive'}`}>
                            <ShieldCheck className="h-5 w-5" />
                          </div>
-                         <div>
-                           <p className="text-sm font-bold leading-none">{auth.company?.name || 'NULL TENANT'}</p>
-                           <p className="text-[10px] font-mono text-muted-foreground mt-1">{auth.company?.id || 'Resolution failed'}</p>
+                         <div className="min-w-0">
+                           <p className="text-sm font-bold leading-none">{auth.company?.name || 'Sem empresa'}</p>
+                           <p className="text-[10px] font-mono text-muted-foreground mt-1 break-all">{auth.company?.id || 'Não identificada'}</p>
                          </div>
                       </div>
                     </div>
@@ -352,7 +390,7 @@ function ObservabilityPage() {
                 </div>
 
                 <div className="max-h-60 overflow-auto rounded-lg border bg-muted p-4 font-mono text-[10px] text-muted-foreground">
-                  <p className="mb-2 text-primary">// Active Session Data</p>
+                  <p className="mb-2 text-primary">// Dados da sessão</p>
                   <pre>{JSON.stringify({ 
                     state: auth.state, 
                     isAuthenticated: auth.isAuthenticated, 
@@ -367,12 +405,12 @@ function ObservabilityPage() {
             <div className="space-y-6">
               <Card className="border-none shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-sm font-bold uppercase tracking-wider">Test Suite</CardTitle>
+                  <CardTitle className="text-sm font-bold uppercase tracking-wider">Ações da sessão</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <Button variant="outline" className="w-full justify-start gap-3 h-11 font-bold" onClick={() => auth.refreshContext()}>
                     <RefreshCcw className="h-4 w-4 text-primary" />
-                    Force Context Sync
+                    Recarregar dados
                   </Button>
                   <Button variant="outline" className="w-full justify-start gap-3 h-11 font-bold" onClick={() => {
                     localStorage.clear();
@@ -380,11 +418,11 @@ function ObservabilityPage() {
                     window.location.reload();
                   }}>
                     <Key className="h-4 w-4 text-[var(--aviso)]" />
-                    Simulate Expiration
+                    Limpar este navegador
                   </Button>
                   <Button variant="destructive" className="w-full justify-start gap-3 h-11 font-bold" onClick={() => auth.logout()}>
                     <Zap className="h-4 w-4" />
-                    Emergency Logout
+                    Sair da conta
                   </Button>
                 </CardContent>
               </Card>
@@ -393,13 +431,12 @@ function ObservabilityPage() {
                 <CardHeader className="pb-2">
                   <CardTitle className="text-xs font-black uppercase text-primary tracking-widest flex items-center gap-2">
                     <LifeBuoy className="h-3 w-3" />
-                    Deterministic Guard
+                    Proteção de acesso
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-[11px] font-medium leading-relaxed text-muted-foreground">
-                    A arquitetura atual impede desenhar módulos protegidos se o estado !== <b>READY</b>. 
-                    This ensures race conditions never expose null company contexts.
+                    As telas protegidas só abrem com o estado <b>READY</b>, para nunca aparecerem sem uma empresa definida.
                   </p>
                 </CardContent>
               </Card>
@@ -432,45 +469,51 @@ function buildDeliverySummary(deliveries: DeliveryLog[], dlqCount: number, cvcrm
 
   return [
     {
-      label: 'CV.CRM Gateway',
-      value: cvcrmStatus,
+      label: 'Conexão CV.CRM',
+      value: nomeDaConexao(cvcrmStatus),
       status: cvcrmStatus === 'connected' ? 'healthy' : 'degraded',
     },
     {
-      label: 'Success Window',
+      label: 'Envios concluídos',
       value: `${successCount}/${deliveries.length}`,
       status: failedCount > successCount ? 'degraded' : 'healthy',
     },
     {
-      label: 'Retry Queue',
+      label: 'Nova tentativa',
       value: String(retryingCount),
       status: retryingCount > 0 ? 'degraded' : 'healthy',
     },
     {
-      label: 'Dead Letters',
+      label: 'Fila de falhas',
       value: String(dlqCount),
       status: dlqCount > 0 ? 'down' : 'healthy',
     },
   ];
 }
 
+const NOME_DA_SITUACAO: Record<HealthSummaryItem['status'], string> = {
+  healthy: 'Normal',
+  degraded: 'Atenção',
+  down: 'Falha',
+};
+
 function HealthCard({ item, isLoading }: { item: HealthSummaryItem; isLoading: boolean }) {
   if (isLoading) return <Skeleton className="h-24" />;
 
   return (
     <Card className="border-none shadow-sm">
-      <CardContent className="flex items-center justify-between p-4">
+      <CardContent className="flex items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
           <div className={item.status === 'down' ? 'text-destructive' : item.status === 'degraded' ? 'text-muted-foreground' : 'text-primary'}>
             <Server className="h-5 w-5" />
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{item.label}</p>
-            <p className="text-sm font-bold capitalize">{item.value}</p>
+            <p className="text-sm font-bold">{item.value}</p>
           </div>
         </div>
-        <Badge variant={item.status === 'down' ? 'destructive' : item.status === 'degraded' ? 'secondary' : 'default'} className="font-bold capitalize">
-          {item.status}
+        <Badge variant={item.status === 'down' ? 'destructive' : item.status === 'degraded' ? 'secondary' : 'default'} className="shrink-0 font-bold">
+          {NOME_DA_SITUACAO[item.status]}
         </Badge>
       </CardContent>
     </Card>
@@ -484,18 +527,18 @@ function SystemLogTable({ logs, isLoading }: { logs: SystemLog[]; isLoading: boo
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Level</TableHead>
-          <TableHead>Message</TableHead>
-          <TableHead>Time</TableHead>
+          <TableHead>Nível</TableHead>
+          <TableHead>Mensagem</TableHead>
+          <TableHead>Quando</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {logs.length === 0 ? (
-          <EmptyRow colSpan={3} message="Nenhum log recente para este workspace." />
+          <EmptyRow colSpan={3} message="Nenhum registro recente nesta empresa." />
         ) : (
           logs.map((log) => (
             <TableRow key={log.id}>
-              <TableCell><Badge variant={log.level === 'error' ? 'destructive' : 'secondary'}>{log.level}</Badge></TableCell>
+              <TableCell><Badge variant={log.level === 'error' ? 'destructive' : 'secondary'}>{nomeDoNivel(log.level)}</Badge></TableCell>
               <TableCell className="max-w-[360px] truncate text-xs font-medium">{log.component ? `${log.component}: ` : ''}{log.message}</TableCell>
               <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(log.created_at)}</TableCell>
             </TableRow>
@@ -512,8 +555,8 @@ function DlqSummary({ dlq, isLoading }: { dlq: DlqEntry[]; isLoading: boolean })
     return (
       <div className="py-8 text-center">
         <CheckCircle2 className="mx-auto mb-2 h-12 w-12 text-primary" />
-        <p className="text-sm font-bold">No critical failures</p>
-        <p className="mt-1 text-xs text-muted-foreground">Dead Letter Queue is empty</p>
+        <p className="text-sm font-bold">Nenhuma falha pendente</p>
+        <p className="mt-1 text-xs text-muted-foreground">A fila de falhas está vazia.</p>
       </div>
     );
   }
@@ -521,11 +564,11 @@ function DlqSummary({ dlq, isLoading }: { dlq: DlqEntry[]; isLoading: boolean })
   return (
     <div className="space-y-3">
       <p className="text-3xl font-black text-destructive">{dlq.length}</p>
-      <p className="text-sm font-medium text-muted-foreground">item(ns) aguardando reprocessamento manual.</p>
+      <p className="text-sm font-medium text-muted-foreground">{dlq.length === 1 ? 'envio espera' : 'envios esperam'} reenvio manual.</p>
       <Alert variant="destructive">
         <AlertTriangle className="h-4 w-4" />
         <AlertTitle>Intervenção necessária</AlertTitle>
-        <AlertDescription>Corrija a causa raiz antes de reenviar para evitar novo dead-letter.</AlertDescription>
+        <AlertDescription>Corrija a causa antes de reenviar, para o envio não falhar de novo.</AlertDescription>
       </Alert>
     </div>
   );
@@ -538,17 +581,17 @@ function DeliveryTable({ deliveries, isLoading }: { deliveries: DeliveryLog[]; i
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Status</TableHead>
+          <TableHead>Situação</TableHead>
           <TableHead>Lead</TableHead>
-          <TableHead>Attempts</TableHead>
+          <TableHead>Tentativas</TableHead>
           <TableHead>HTTP</TableHead>
-          <TableHead>Next retry</TableHead>
-          <TableHead>Trace</TableHead>
+          <TableHead>Próxima tentativa</TableHead>
+          <TableHead>Rastreio</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {deliveries.length === 0 ? (
-          <EmptyRow colSpan={6} message="Nenhuma tentativa CV.CRM registrada ainda." />
+          <EmptyRow colSpan={6} message="Nenhum envio ao CV.CRM registrado ainda." />
         ) : (
           deliveries.map((delivery) => (
             <TableRow key={delivery.id}>
@@ -585,17 +628,17 @@ function DlqTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Created</TableHead>
+          <TableHead>Criado em</TableHead>
           <TableHead>Lead</TableHead>
-          <TableHead>Reason</TableHead>
-          <TableHead>Retries</TableHead>
-          <TableHead>Trace</TableHead>
+          <TableHead>Motivo</TableHead>
+          <TableHead>Tentativas</TableHead>
+          <TableHead>Rastreio</TableHead>
           <TableHead className="text-right">Ações</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {dlq.length === 0 ? (
-          <EmptyRow colSpan={6} message="DLQ vazia. Nenhuma falha definitiva pendente." />
+          <EmptyRow colSpan={6} message="Nenhuma falha pendente." />
         ) : (
           dlq.map((entry) => (
             <TableRow key={entry.id}>
@@ -614,7 +657,7 @@ function DlqTable({
                   </Button>
                   <Button size="sm" variant="outline" className="gap-2" disabled={Boolean(processingId)} onClick={() => onReprocess(entry)}>
                     {processingId === entry.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlayCircle className="h-4 w-4" />}
-                    Reprocessar
+                    Reenviar
                   </Button>
                 </div>
               </TableCell>
@@ -639,22 +682,22 @@ function DlqDetailsDialog({
 }) {
   return (
     <Dialog open={Boolean(entry)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-destructive" />
-            Detalhes da falha CV.CRM
+            Detalhes da falha no CV.CRM
           </DialogTitle>
           <DialogDescription>
-            Payload original enviado e mensagem de erro completa retornada pela CV.CRM.
+            Dados enviados e a mensagem de erro devolvida pelo CV.CRM.
           </DialogDescription>
         </DialogHeader>
 
         {entry ? (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4 text-xs">
-              <DetailField label="Lead ID" value={entry.lead_id} mono />
-              <DetailField label="Trace ID" value={entry.trace_id ?? '—'} mono />
+              <DetailField label="ID do lead" value={entry.lead_id} mono />
+              <DetailField label="ID de rastreio" value={entry.trace_id ?? '—'} mono />
               <DetailField label="Tentativas" value={String(entry.retry_count ?? 0)} />
               <DetailField label="Criado em" value={formatDateTime(entry.created_at)} />
             </div>
@@ -676,10 +719,10 @@ function DlqDetailsDialog({
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Payload enviado</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Dados enviados</p>
               <ScrollArea className="h-64 rounded-md border bg-muted p-3">
                 <pre className="text-[11px] font-mono whitespace-pre-wrap break-all">
-                  {entry.payload ? JSON.stringify(entry.payload, null, 2) : 'Payload indisponível.'}
+                  {entry.payload ? JSON.stringify(entry.payload, null, 2) : 'Dados indisponíveis.'}
                 </pre>
               </ScrollArea>
             </div>
@@ -692,7 +735,7 @@ function DlqDetailsDialog({
                 onClick={() => onReprocess(entry)}
               >
                 {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <PlayCircle className="h-4 w-4" />}
-                Reprocessar agora
+                Reenviar agora
               </Button>
             </div>
           </div>
@@ -704,9 +747,9 @@ function DlqDetailsDialog({
 
 function DetailField({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div>
+    <div className="min-w-0">
       <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
-      <p className={`mt-1 ${mono ? 'font-mono' : ''}`}>{value}</p>
+      <p className={`mt-1 break-all ${mono ? 'font-mono' : ''}`}>{value}</p>
     </div>
   );
 }
@@ -714,7 +757,7 @@ function DetailField({ label, value, mono }: { label: string; value: string; mon
 
 function StatusBadge({ status }: { status: string }) {
   const variant = status === 'success' ? 'default' : status === 'retrying' || status === 'sending' ? 'secondary' : 'destructive';
-  return <Badge variant={variant} className="capitalize">{status}</Badge>;
+  return <Badge variant={variant} className="whitespace-nowrap">{nomeDoEnvio(status)}</Badge>;
 }
 
 function EmptyRow({ colSpan, message }: { colSpan: number; message: string }) {

@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { exigirPapel } from '@/lib/acessoPorEmpresa';
 
 const reprocessDlqSchema = z.object({
   dlqId: z.string().uuid(),
@@ -20,6 +21,9 @@ export const reprocessCvcrmDlqEntry = createServerFn({ method: 'POST' })
   .inputValidator((input) => reprocessDlqSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
+    // O reenvio é uma ação da tela restrita: a conferência vale aqui, no servidor.
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    await exigirPapel(supabaseAdmin, context.userId, data.companyId, 'administrar');
 
     const { data: dlqEntry, error: dlqError } = await supabase
       .from('cvcrm_dead_letter_queue')
@@ -29,11 +33,11 @@ export const reprocessCvcrmDlqEntry = createServerFn({ method: 'POST' })
       .maybeSingle();
 
     if (dlqError) {
-      throw new Error(`Não foi possível carregar o item da DLQ: ${dlqError.message}`);
+      throw new Error(`Não foi possível carregar o item da fila de falhas: ${dlqError.message}`);
     }
 
     if (!dlqEntry) {
-      throw new Error('Item da DLQ não encontrado para este workspace.');
+      throw new Error('Item não encontrado nesta empresa.');
     }
 
     if (dlqEntry.resolved_at) {
@@ -78,7 +82,7 @@ export const reprocessCvcrmDlqEntry = createServerFn({ method: 'POST' })
     if (!sendResult?.success) {
       return {
         success: false,
-        message: sendResult?.error ?? 'A CV.CRM recusou a nova tentativa. O item permanece na DLQ.',
+        message: sendResult?.error ?? 'O CV.CRM recusou a nova tentativa. O item continua na fila de falhas.',
         traceId: sendResult?.trace_id ?? traceId,
       };
     }
@@ -90,12 +94,12 @@ export const reprocessCvcrmDlqEntry = createServerFn({ method: 'POST' })
       .eq('company_id', dlqEntry.company_id);
 
     if (resolveError) {
-      throw new Error(`Entrega concluída, mas a DLQ não foi marcada como resolvida: ${resolveError.message}`);
+      throw new Error(`Envio concluído, mas o item não foi marcado como resolvido: ${resolveError.message}`);
     }
 
     return {
       success: true,
-      message: 'Lead reenviado para a CV.CRM e DLQ resolvida.',
+      message: 'Lead reenviado ao CV.CRM. Falha marcada como resolvida.',
       traceId: sendResult.trace_id ?? traceId,
       cvcrmLeadId: sendResult.cvcrm_lead_id ?? null,
     };

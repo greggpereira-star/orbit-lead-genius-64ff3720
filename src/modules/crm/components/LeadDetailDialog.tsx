@@ -1097,13 +1097,18 @@ export function LeadDetailDialog({
       {/* 64rem. A trilha de propriedades leva 18rem e sobram 42 para a área de
           trabalho, que é onde se lê e se age. Também é o que deixa as seis abas
           (752px) caberem com folga. */}
-      <DialogContent className="max-w-[64rem] gap-0 overflow-hidden p-0">
+      {/* Teto na altura do modal inteiro: cabeçalho e aviso de repetido têm
+          altura variável (no celular quebram em várias linhas), e somados aos
+          82vh do corpo passavam da tela. Quem cede espaço é o corpo. */}
+      <DialogContent className="flex max-h-[96dvh] max-w-[64rem] flex-col gap-0 overflow-hidden p-0">
         {/* Cabeçalho: identidade + etapa + a ação principal, tudo na primeira
             linha de leitura. Antes o topo era só o nome e uma data, e a ação
             mais usada (WhatsApp) ficava enterrada abaixo de seis campos. */}
         <DialogHeader className="space-y-0 border-b px-6 py-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3.5">
+            {/* `pr-8`: o botão de fechar fica sobre esta linha quando ela ocupa a
+                largura toda. */}
+            <div className="flex min-w-0 items-center gap-3.5 pr-8">
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarTone(name)}`}
                 aria-hidden="true"
@@ -1144,7 +1149,7 @@ export function LeadDetailDialog({
                         setEditingName(true);
                       }}
                       title={leitura ? undefined : "Clique para editar o nome"}
-                      className="-mx-1 truncate rounded px-1 text-left text-lg font-semibold leading-tight hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
+                      className="-mx-1 line-clamp-2 max-w-[calc(100%+0.5rem)] break-words rounded px-1 text-left text-lg font-semibold leading-tight hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
                     >
                       {name}
                     </button>
@@ -1247,7 +1252,7 @@ export function LeadDetailDialog({
             do espaço livre do pai. Sem altura definida não existe espaço livre,
             a area de conteudo virava 0px e a aba abria vazia com o modal
             encolhido na altura das abas. */}
-        <div className="flex h-[82vh] flex-col overflow-hidden">
+        <div className="flex h-[82vh] min-h-0 flex-col overflow-hidden">
           <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
             {/* Seis abas agrupam por pergunta: quem é, como falo, o que quer,
                 por onde passou, o que combinei, o que anexei. O layout
@@ -1305,7 +1310,7 @@ export function LeadDetailDialog({
       abre um vão branco embaixo — era isso que fazia a versão de nove cartões
       parecer desalinhada. Colunas independentes fluem cada uma no seu ritmo.
       Esquerda: o que se LÊ. Direita: o que se CONSULTA e o que se FAZ. */}
-                <div className="grid gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
+                <div className="grid grid-cols-1 gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
                   <div className="flex min-w-0 flex-col gap-3.5">
                     <CartaoFicha
                       icone={<Sparkles className="h-4 w-4" />}
@@ -1355,7 +1360,7 @@ export function LeadDetailDialog({
                           </LinkDoCartao>
                         }
                       >
-                        <dl className="grid gap-2.5 sm:grid-cols-2">
+                        <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                           {answers.slice(0, 4).map((a) => {
                             const k = ANSWER_KIND_STYLE[a.kind];
                             const Icon = k.icon;
@@ -1572,7 +1577,7 @@ export function LeadDetailDialog({
               </TabsContent>
 
               <TabsContent value="contato" className="m-0 sup-tonal @container">
-                <div className="grid gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
+                <div className="grid grid-cols-1 gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
                   <div className="flex min-w-0 flex-col gap-3.5">
                     {/* Os campos são editáveis aqui e só aqui. Na visão geral
                         eles são leitura com um atalho para cá; dois lugares de
@@ -1582,7 +1587,7 @@ export function LeadDetailDialog({
                       titulo="Como falar com ele"
                       descricao="Clique em qualquer campo para editar"
                     >
-                      <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                         <Field
                           icon={<Phone className="h-4 w-4" />}
                           label="Telefone"
@@ -1707,7 +1712,7 @@ export function LeadDetailDialog({
               </TabsContent>
 
               <TabsContent value="qualificacao" className="m-0 sup-tonal @container">
-                <div className="grid gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
+                <div className="grid grid-cols-1 gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
                   <div className="flex min-w-0 flex-col gap-3.5">
                     <CartaoFicha
                       icone={<TrendingUp className="h-4 w-4" />}
@@ -1778,7 +1783,7 @@ export function LeadDetailDialog({
               </TabsContent>
 
               <TabsContent value="historico" className="m-0 sup-tonal @container">
-                <div className="grid gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
+                <div className="grid grid-cols-1 gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
                   <div className="flex min-w-0 flex-col gap-3.5">
                     <CartaoFicha
                       icone={<Clock className="h-4 w-4" />}
@@ -1838,7 +1843,7 @@ export function LeadDetailDialog({
               </TabsContent>
 
               <TabsContent value="anotacoes" className="m-0 sup-tonal @container">
-                <div className="grid gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
+                <div className="grid grid-cols-1 gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
                   <div className="flex min-w-0 flex-col gap-3.5">
                     <CartaoFicha
                       icone={<StickyNote className="h-4 w-4" />}
@@ -1860,7 +1865,7 @@ export function LeadDetailDialog({
               </TabsContent>
 
               <TabsContent value="arquivos" className="m-0 sup-tonal @container">
-                <div className="grid gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
+                <div className="grid grid-cols-1 gap-3.5 p-5 @4xl:grid-cols-[minmax(0,1fr)_21rem]">
                   <div className="flex min-w-0 flex-col gap-3.5">
                     <CartaoFicha
                       icone={<Paperclip className="h-4 w-4" />}
