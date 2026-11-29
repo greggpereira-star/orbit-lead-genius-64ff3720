@@ -694,7 +694,7 @@ export function KanbanBoard({
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                                        className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground max-md:h-11 max-md:w-11"
                                         title="Mover para outra etapa"
                                         onClick={(e) => e.stopPropagation()}
                                       >
@@ -738,7 +738,7 @@ export function KanbanBoard({
                                     // ocupava o lugar do acento do board sem dizer nada que o
                                     // ícone já não diga. Ele continua verde na ficha do lead,
                                     // onde é a ação principal e aparece uma vez.
-                                    className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                                    className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground max-md:h-11 max-md:w-11"
                                     title="Abrir no WhatsApp"
                                   >
                                     <a

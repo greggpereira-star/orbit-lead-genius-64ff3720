@@ -205,12 +205,12 @@ function HorariosPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          {DIAS.map(({ chave, nome: nomeDoDia, curto }) => {
+          {DIAS.map(({ chave, nome: nomeDoDia }) => {
             const d = agenda[chave];
             return (
               <div
                 key={chave}
-                className="grid grid-cols-[6.5rem_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[10rem_1fr]"
+                className="grid grid-cols-1 items-center gap-x-3 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)]"
               >
                 <div className="flex items-center gap-2">
                   <Switch
@@ -220,18 +220,17 @@ function HorariosPage() {
                     aria-label={`${nomeDoDia} aberto`}
                   />
                   <span className="text-sm font-medium">
-                    <span className="sm:hidden">{curto}</span>
-                    <span className="hidden sm:inline">{nomeDoDia}</span>
+                    {nomeDoDia}
                   </span>
                 </div>
                 {d ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <Input
                       type="time"
                       value={d.abre}
                       onChange={(e) => mudarDia(chave, { abre: e.target.value })}
                       disabled={!podeEditar || !ativo}
-                      className="h-10 w-32"
+                      className="h-11 w-full min-w-0 max-w-32 sm:h-10"
                       aria-label={`${nomeDoDia}: abre`}
                     />
                     <span className="text-sm text-muted-foreground">às</span>
@@ -240,7 +239,7 @@ function HorariosPage() {
                       value={d.fecha}
                       onChange={(e) => mudarDia(chave, { fecha: e.target.value })}
                       disabled={!podeEditar || !ativo}
-                      className="h-10 w-32"
+                      className="h-11 w-full min-w-0 max-w-32 sm:h-10"
                       aria-label={`${nomeDoDia}: fecha`}
                     />
                   </div>
@@ -248,7 +247,7 @@ function HorariosPage() {
                   <span className="text-sm text-muted-foreground">Fechado</span>
                 )}
                 {erros[chave] && (
-                  <p className="col-span-2 text-xs text-destructive">{erros[chave]}</p>
+                  <p className="text-xs text-destructive sm:col-span-2">{erros[chave]}</p>
                 )}
               </div>
             );

@@ -77,12 +77,12 @@ function PipelinePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {/* Só aparece quando há mais de uma origem: com uma só, o seletor
               seria um controle que não muda nada. */}
           {origens.length > 1 && (
             <Select value={origin || '__todos__'} onValueChange={(v) => setOrigin(v === '__todos__' ? '' : v)}>
-              <SelectTrigger className="h-9 w-52" aria-label="Filtrar por empreendimento">
+              <SelectTrigger className="h-11 w-full sm:h-9 sm:w-52" aria-label="Filtrar por empreendimento">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -93,7 +93,7 @@ function PipelinePage() {
               </SelectContent>
             </Select>
           )}
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search
               className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
@@ -103,13 +103,13 @@ function PipelinePage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar no funil…"
               aria-label="Buscar lead no funil"
-              className="h-9 w-56 pl-9"
+              className="h-11 w-full pl-9 sm:h-9 sm:w-56"
             />
           </div>
           {podeExcluirLeads && (
             <Button
               variant={selecting ? 'secondary' : 'outline'}
-              className="h-9"
+              className="h-11 sm:h-9"
               aria-pressed={selecting}
               onClick={() => setSelecting((v) => !v)}
             >
@@ -118,7 +118,7 @@ function PipelinePage() {
             </Button>
           )}
           {podeEtapas && (
-            <Button variant="outline" className="h-9" onClick={() => setManaging(true)}>
+            <Button variant="outline" className="h-11 sm:h-9" onClick={() => setManaging(true)}>
               <SlidersHorizontal className="mr-2 h-4 w-4" />
               Gerenciar etapas
             </Button>

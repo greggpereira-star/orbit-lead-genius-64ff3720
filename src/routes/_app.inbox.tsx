@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Link } from '@tanstack/react-router';
-import { Send, MessageCircle, Circle, CheckCheck, User, Zap, ArrowRightLeft, Users } from 'lucide-react';
+import { Send, MessageCircle, Circle, CheckCheck, User, Zap, ArrowRightLeft, ArrowLeft, Users } from 'lucide-react';
 import { useOnlineVisitors } from '@/modules/chat/hooks/useOnlineVisitors';
 import {
   Popover,
@@ -50,20 +50,24 @@ function InboxPage() {
   const conversations = conversationsQuery.data ?? [];
   const active = useMemo(() => conversations.find((c) => c.id === activeId) ?? null, [conversations, activeId]);
 
+  /* Abrir a primeira conversa sozinho só faz sentido com as duas colunas na tela: no
+     celular ela cobriria a lista e seria marcada como lida sem ninguém pedir. */
   useEffect(() => {
-    if (!activeId && conversations.length > 0) setActiveId(conversations[0].id);
+    if (activeId || conversations.length === 0) return;
+    if (window.matchMedia('(min-width: 1024px)').matches) setActiveId(conversations[0].id);
   }, [conversations, activeId]);
 
   return (
-    <div className="h-[calc(100vh-4rem)] flex flex-col">
-      <header className="px-6 py-4 border-b flex items-center justify-between gap-4">
-        <div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Com uma conversa aberta no celular o cabeçalho sai: a tela é da conversa. */}
+      <header className={cn('flex flex-wrap items-center justify-between gap-3 border-b pb-3', active && 'max-lg:hidden')}>
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold flex items-center gap-2">
-            <MessageCircle className="h-6 w-6" /> Chat ao vivo
+            <MessageCircle className="h-6 w-6 shrink-0" /> Chat ao vivo
           </h1>
-          <p className="text-sm text-muted-foreground">Atenda visitantes do site em tempo real, capture leads e acompanhe toda a jornada de origem.</p>
+          <p className="hidden text-sm text-muted-foreground sm:block">Atenda visitantes do site em tempo real, capture leads e acompanhe toda a jornada de origem.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:min-h-11">
           <OnlineVisitorsPopover companyId={companyId} />
           <Button variant="outline" size="sm" asChild>
             <Link to="/chat-reports">Relatórios</Link>
@@ -71,20 +75,26 @@ function InboxPage() {
           <Button variant="outline" size="sm" asChild>
             <Link to="/settings/widgets">Instalar widget</Link>
           </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/settings/widgets">Configurar WhatsApp</Link>
-          </Button>
         </div>
       </header>
 
-      <div className="flex-1 grid grid-cols-[320px_1fr] overflow-hidden">
-        <aside className="border-r overflow-y-auto">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className={cn('min-h-0 overflow-y-auto lg:border-r', active && 'max-lg:hidden')}>
           {conversationsQuery.isLoading && <div className="p-4 text-sm text-muted-foreground">Carregando…</div>}
-          {conversations.length === 0 && !conversationsQuery.isLoading && (
-            <div className="p-6 text-sm text-muted-foreground space-y-3">
+          {/* Falha não é caixa vazia: dizer "nenhuma conversa" aqui faria alguém deixar o visitante esperando. */}
+          {conversationsQuery.isError && !conversationsQuery.data && (
+            <div role="alert" className="space-y-3 p-4 text-sm">
+              <p className="font-medium text-foreground">Não foi possível carregar as conversas</p>
+              <Button size="sm" variant="outline" className="max-sm:min-h-11" onClick={() => void conversationsQuery.refetch()}>
+                Tentar de novo
+              </Button>
+            </div>
+          )}
+          {conversationsQuery.isSuccess && conversations.length === 0 && (
+            <div className="p-4 text-sm text-muted-foreground space-y-3 lg:p-6">
               <p className="font-medium text-foreground">Nenhuma conversa ainda</p>
               <p>Instale o widget no seu site ou ative o botão de WhatsApp para começar a receber mensagens.</p>
-              <Button size="sm" className="w-full" asChild>
+              <Button size="sm" className="w-full max-sm:min-h-11" asChild>
                 <Link to="/settings/widgets">Ver instruções</Link>
               </Button>
             </div>
@@ -114,26 +124,15 @@ function InboxPage() {
           ))}
         </aside>
 
-        <section className="flex flex-col overflow-hidden">
+        <section className={cn('flex min-h-0 min-w-0 flex-col overflow-hidden', !active && 'max-lg:hidden')}>
           {active ? (
-            <ConversationView key={active.id} conversation={active} agentId={user?.id ?? ''} />
+            <ConversationView key={active.id} conversation={active} agentId={user?.id ?? ''} aoVoltar={() => setActiveId(null)} />
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 p-8">
               <MessageCircle className="h-12 w-12 text-muted-foreground/40" />
-              <div>
-                <p className="font-medium">Nenhuma conversa ainda</p>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  Instale o widget no seu site ou ative o botão de WhatsApp para começar a receber mensagens.
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" asChild>
-                  <Link to="/settings/widgets">Instalar widget</Link>
-                </Button>
-                <Button size="sm" variant="outline" asChild>
-                  <Link to="/settings/widgets">Configurar WhatsApp</Link>
-                </Button>
-              </div>
+              <p className="text-sm text-muted-foreground max-w-md">
+                {conversations.length === 0 ? 'As conversas do site aparecem aqui.' : 'Escolha uma conversa na lista.'}
+              </p>
             </div>
           )}
         </section>
@@ -142,7 +141,7 @@ function InboxPage() {
   );
 }
 
-function ConversationView({ conversation, agentId }: { conversation: ChatConversation; agentId: string }) {
+function ConversationView({ conversation, agentId, aoVoltar }: { conversation: ChatConversation; agentId: string; aoVoltar: () => void }) {
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -221,12 +220,15 @@ function ConversationView({ conversation, agentId }: { conversation: ChatConvers
 
   return (
     <>
-      <div className="px-6 py-3 border-b flex items-center justify-between">
-        <div>
-          <div className="font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b py-2 lg:px-6 lg:py-3">
+        <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 lg:hidden" aria-label="Voltar para a lista de conversas" onClick={aoVoltar}>
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">
             {conversation.visitor_name || conversation.visitor_email || `Visitante ${conversation.visitor_id.slice(0, 8)}`}
           </div>
-          <div className="text-xs text-muted-foreground flex items-center gap-2">
+          <div className="text-xs text-muted-foreground flex items-center gap-2 min-w-0">
             {conversation.visitor_email && <span>{conversation.visitor_email}</span>}
             {conversation.page_url && <span className="truncate">· {conversation.page_url}</span>}
             {conversation.rating && (
@@ -234,7 +236,7 @@ function ConversationView({ conversation, agentId }: { conversation: ChatConvers
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-lg:w-full max-lg:[&>*]:min-h-11">
           {(conversation as ChatConversation & { lead_id?: string | null }).lead_id && (
             <Button variant="secondary" size="sm" asChild>
               <Link to="/leads/$id" params={{ id: (conversation as ChatConversation & { lead_id?: string | null }).lead_id! }}>
@@ -262,11 +264,11 @@ function ConversationView({ conversation, agentId }: { conversation: ChatConvers
       </div>
 
       <ScrollArea className="flex-1">
-        <div ref={scrollRef} className="p-6 space-y-3 max-h-full overflow-y-auto">
+        <div ref={scrollRef} className="py-4 lg:p-6 space-y-3 max-h-full overflow-y-auto">
           {messages.map((m) => (
             <div key={m.id} className={cn('flex', m.sender_type === 'agent' ? 'justify-end' : 'justify-start')}>
               <Card className={cn(
-                'px-3 py-2 max-w-[70%] text-sm',
+                'px-3 py-2 max-w-[85%] lg:max-w-[70%] text-sm',
                 m.sender_type === 'agent' ? 'bg-primary text-primary-foreground' : 'bg-muted',
               )}>
                 <div className="whitespace-pre-wrap break-words">{m.content}</div>
@@ -306,7 +308,7 @@ function ConversationView({ conversation, agentId }: { conversation: ChatConvers
             e.preventDefault();
             send();
           }}
-          className="p-3 flex items-center gap-2"
+          className="py-3 lg:px-3 flex items-center gap-2 max-lg:[&_input]:h-11 max-lg:[&_button]:h-11 max-lg:[&_button]:w-11"
         >
           <Input
             ref={inputRef}
@@ -323,7 +325,7 @@ function ConversationView({ conversation, agentId }: { conversation: ChatConvers
               }
             }}
           />
-          <Button type="submit" disabled={sending || !text.trim() || conversation.status === 'closed'}>
+          <Button type="submit" aria-label="Enviar" disabled={sending || !text.trim() || conversation.status === 'closed'}>
             <Send className="h-4 w-4" />
           </Button>
         </form>

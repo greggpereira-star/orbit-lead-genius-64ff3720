@@ -493,7 +493,7 @@ function MetaIntegrationsPage() {
   }, [activeFormIds]);
 
   return (
-    <div className="p-4 md:p-8 space-y-8 max-w-7xl mx-auto relative z-0 pointer-events-auto">
+    <div className="w-full min-w-0 max-w-7xl mx-auto space-y-6 md:space-y-8 md:p-2 relative z-0 pointer-events-auto">
       <motion.div
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -509,14 +509,14 @@ function MetaIntegrationsPage() {
           </p>
         </div>
         {connection && (
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted-foreground">Conta:</span>
             <span className="font-medium">{connection.meta_user_name}</span>
             <Button
               variant="outline"
               size="sm"
               onClick={() => setEscolhendoPaginas(true)}
-              className="h-8"
+              className="h-8 max-md:h-11"
             >
               Escolher páginas
             </Button>
@@ -525,7 +525,7 @@ function MetaIntegrationsPage() {
               size="sm"
               onClick={() => disstartMutation.mutate()}
               disabled={disstartMutation.isPending}
-              className="h-8 text-muted-foreground hover:text-destructive"
+              className="h-8 max-md:h-11 text-muted-foreground hover:text-destructive"
             >
               {disstartMutation.isPending ? (
                 <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
@@ -618,7 +618,7 @@ function MetaIntegrationsPage() {
                     key={p.id}
                     className="flex flex-wrap items-center gap-x-6 gap-y-5 p-5 md:p-6"
                   >
-                    <div className="flex items-start gap-4 flex-1 min-w-[280px]">
+                    <div className="flex items-start gap-4 flex-1 min-w-0 basis-[240px]">
                       <span
                         className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
                           p.subscribed
@@ -654,7 +654,7 @@ function MetaIntegrationsPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 ml-auto">
+                    <div className="flex flex-wrap items-center gap-3 ml-auto">
                       <Button
                         variant="outline"
                         size="sm"
@@ -918,7 +918,7 @@ function MetaIntegrationsPage() {
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
-                        className="bg-primary/5 px-6 py-3 flex items-center justify-between border-b border-primary/10"
+                        className="bg-primary/5 px-4 py-3 md:px-6 flex flex-wrap items-center justify-between gap-3 border-b border-primary/10"
                       >
                         <div className="flex items-center gap-3">
                           <CheckSquare className="h-4 w-4 text-primary" />
@@ -926,7 +926,7 @@ function MetaIntegrationsPage() {
                             {selectedFormIds.length} selecionado(s)
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {/* Definir a etapa aqui, junto da seleção, evita ter
                               que abrir o mapeamento formulário por formulário
                               depois. Vale pros leads que vierem daqui pra
@@ -992,8 +992,9 @@ function MetaIntegrationsPage() {
                     )}
                   </AnimatePresence>
 
-                  <table className="w-full text-sm border-collapse">
-                    <thead>
+                  {/* Abaixo de `md` cada linha vira um bloco: a tabela tinha 826px num celular de 375. */}
+                  <table className="block w-full text-sm border-collapse md:table">
+                    <thead className="hidden md:table-header-group">
                       <tr className="border-b bg-muted/20">
                         <th className="py-4 px-6 text-left w-10">
                           <Checkbox 
@@ -1013,7 +1014,7 @@ function MetaIntegrationsPage() {
                         <th className="text-right py-3 px-6 font-medium text-xs text-muted-foreground">Ações</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border">
+                    <tbody className="block divide-y divide-border md:table-row-group">
                       {filteredForms.map((f: any) => {
                         const mapping = f.mapping as
                           | {
@@ -1032,10 +1033,11 @@ function MetaIntegrationsPage() {
                             key={f.id}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            className={`hover:bg-primary/[0.02] transition-colors group ${selectedFormIds.includes(f.form_id) ? 'bg-primary/[0.03]' : ''}`}
+                            className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-4 md:table-row md:p-0 hover:bg-primary/[0.02] transition-colors group ${selectedFormIds.includes(f.form_id) ? 'bg-primary/[0.03]' : ''}`}
                           >
-                            <td className="py-4 px-6">
-                              <Checkbox 
+                            <td className="self-start md:py-4 md:px-6">
+                              <Checkbox
+                                className="relative after:absolute after:-inset-3 md:after:hidden" 
                                 checked={selectedFormIds.includes(f.form_id)}
                                 onCheckedChange={(checked) => {
                                   if (checked) {
@@ -1046,9 +1048,9 @@ function MetaIntegrationsPage() {
                                 }}
                               />
                             </td>
-                            <td className="py-4 px-6">
-                              <div className="font-bold text-foreground group-hover:text-primary transition-colors">{f.form_name}</div>
-                              <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                            <td className="col-span-2 min-w-0 md:py-4 md:px-6">
+                              <div className="break-words font-bold text-foreground group-hover:text-primary transition-colors">{f.form_name}</div>
+                              <div className="text-[10px] text-muted-foreground flex flex-wrap items-center gap-1.5 mt-0.5">
                                 <Badge variant="outline" className="text-[9px] px-1 h-3.5 uppercase font-medium">{f.page_name ?? "Página Desconhecida"}</Badge>
                                 <span className="opacity-40">|</span>
                                 <span className="font-mono">ID: {f.form_id}</span>
@@ -1057,7 +1059,7 @@ function MetaIntegrationsPage() {
                             {/* Estado do Meta e estado do roteamento eram duas colunas
                                 separadas; o que decide a ação é um só: esse
                                 formulário está alimentando o pipeline ou não. */}
-                            <td className="py-4 px-6">
+                            <td className="col-start-2 md:py-4 md:px-6">
                               {!mapping ? (
                                 <span className="inline-flex items-center gap-2 text-[var(--aviso)]">
                                   <AlertCircle className="h-3.5 w-3.5" />
@@ -1089,11 +1091,12 @@ function MetaIntegrationsPage() {
                                 </div>
                               )}
                             </td>
-                            <td className="py-4 px-6 text-right">
+                            <td className="whitespace-nowrap text-right md:py-4 md:px-6">
                               <span className="text-base font-semibold tabular-nums">{f.leads_no_sistema ?? "—"}</span>
+                              <span className="ml-1 text-xs text-muted-foreground md:hidden">leads</span>
                             </td>
-                            <td className="py-4 px-6 text-right">
-                              <div className="flex items-center justify-end gap-1">
+                            <td className="col-span-3 text-right md:py-4 md:px-6">
+                              <div className="flex items-center justify-end gap-1 max-md:[&>button]:min-h-11 max-md:[&>button]:min-w-11">
                                 {/* Importação por período vivia numa coluna fixa de
                                     ~250px que forçava scroll horizontal na tabela
                                     inteira; vira um popover sob demanda. */}

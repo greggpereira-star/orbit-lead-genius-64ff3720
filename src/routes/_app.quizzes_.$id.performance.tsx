@@ -198,7 +198,7 @@ function QuizPerformancePage() {
           </Button>
           <h1 className="text-2xl font-bold tracking-tight">Performance</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:min-h-11">
           {[7, 30, 90].map((d) => (
             <Button key={d} size="sm" variant={days === d ? 'default' : 'outline'} onClick={() => setDays(d)}>
               {d}d
@@ -226,7 +226,7 @@ function QuizPerformancePage() {
         <Card className="p-12 text-center text-sm text-muted-foreground">Carregando métricas…</Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 [&>*]:min-w-0">
             <StatCard icon={<Users className="h-4 w-4" />} label="Inícios" value={metrics.starts} />
             <StatCard icon={<Target className="h-4 w-4" />} label="Conclusões" value={metrics.completions} />
             <StatCard
@@ -253,7 +253,7 @@ function QuizPerformancePage() {
             </div>
           </Card>
 
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
             <Card className="p-6">
               <h3 className="font-semibold mb-4">Temperatura dos leads</h3>
               <div className="h-56">

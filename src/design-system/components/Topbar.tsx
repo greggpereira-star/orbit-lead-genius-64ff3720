@@ -1,4 +1,5 @@
  import * as React from 'react';
+ import { Link } from '@tanstack/react-router';
  import { Search, PanelLeft } from 'lucide-react';
 import { CentroDeAvisos } from '@/modules/avisos/CentroDeAvisos';
 import { useSidebar } from '@/components/ui/sidebar';
@@ -21,13 +22,13 @@ import { AlternadorDeTema } from "./AlternadorDeTema";
    const { toggleSidebar, isMobile } = useSidebar();
  
     return (
-      <header className="h-16 border-b border-border/80 bg-card flex items-center justify-between px-6 sticky top-0 z-10 shadow-sm backdrop-blur-md">
+      <header className="h-16 border-b border-border/80 bg-card flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-10 shadow-sm backdrop-blur-md">
          {/* No celular o menu é uma gaveta e NADA a abria: não havia botão em lugar nenhum. */}
          {isMobile && (
            <Button
              variant="ghost"
              size="icon"
-             className="mr-2 shrink-0 max-sm:h-11 max-sm:w-11"
+             className="shrink-0 max-sm:h-11 max-sm:w-11"
              onClick={toggleSidebar}
              aria-label="Abrir menu"
              title="Abrir menu"
@@ -35,7 +36,7 @@ import { AlternadorDeTema } from "./AlternadorDeTema";
              <PanelLeft className="h-5 w-5" />
            </Button>
          )}
-         <div className="flex items-center flex-1 max-w-md relative group">
+         <div className="flex items-center flex-1 min-w-0 max-w-md relative group">
            <Search className="absolute left-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
            <div 
              className="flex items-center w-full pl-10 pr-3 h-9 bg-background rounded-md border border-input hover:border-border-foreground/20 focus-within:ring-2 focus-within:ring-primary focus-within:border-primary transition-all cursor-pointer"
@@ -47,12 +48,12 @@ import { AlternadorDeTema } from "./AlternadorDeTema";
              </kbd>
            </div>
          </div>
-       <div className="flex items-center gap-4">
+       <div className="flex shrink-0 items-center gap-1 sm:gap-4">
         <AlternadorDeTema />
         <CentroDeAvisos />
          <DropdownMenu>
            <DropdownMenuTrigger asChild>
-             <Button variant="ghost" className="flex items-center gap-2 p-1 pl-2 max-sm:h-11">
+             <Button variant="ghost" aria-label="Minha conta" className="flex items-center gap-2 p-1 sm:pl-2 max-sm:h-11 max-sm:w-11">
                <span className="text-sm font-medium hidden sm:inline-block">{user?.name}</span>
                <Avatar className="h-8 w-8">
                  <AvatarFallback className="bg-[var(--superficie-tonal)] text-muted-foreground">
@@ -62,14 +63,14 @@ import { AlternadorDeTema } from "./AlternadorDeTema";
              </Button>
            </DropdownMenuTrigger>
            <DropdownMenuContent align="end" className="w-56">
-             <DropdownMenuLabel>My Account</DropdownMenuLabel>
+             <DropdownMenuLabel>Minha conta</DropdownMenuLabel>
              <DropdownMenuSeparator />
-             <DropdownMenuItem>Profile</DropdownMenuItem>
-             <DropdownMenuItem>Billing</DropdownMenuItem>
-             <DropdownMenuItem>Team</DropdownMenuItem>
+             <DropdownMenuItem asChild><Link to="/settings">Perfil</Link></DropdownMenuItem>
+             <DropdownMenuItem asChild><Link to="/settings/plano">Plano e recursos</Link></DropdownMenuItem>
+             <DropdownMenuItem asChild><Link to="/settings/equipe">Equipe</Link></DropdownMenuItem>
              <DropdownMenuSeparator />
              <DropdownMenuItem onClick={() => logout()} className="text-destructive">
-               Logout
+               Sair
              </DropdownMenuItem>
            </DropdownMenuContent>
          </DropdownMenu>
