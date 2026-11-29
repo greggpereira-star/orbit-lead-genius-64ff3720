@@ -13,7 +13,7 @@ import { logger } from '@/core/observability/logger';
 import { somenteLeitura } from '@/modules/permissoes/permissoes';
 
 export function AppLayout() {
-   const { state, company, membership, user, logout, refreshContext, error, traceId } = useAuth();
+   const { state, company, membership, logout, refreshContext, error, traceId } = useAuth();
   const router = useRouter();
   const telaCheia = useTelaCheia();
   const [retryCount, setRetryCount] = useState(0);
@@ -62,40 +62,11 @@ export function AppLayout() {
   ].includes(state as string);
 
     if (isLoadingState && state !== 'READY' && state !== 'AUTHENTICATED') {
-    const getMessage = () => {
-      switch (state) {
-        case 'BOOTSTRAP_START': return 'Iniciando bootstrap enterprise...';
-        case 'SESSION_LOADING': return 'Recuperando sessão segura...';
-        case 'AUTHENTICATING': return 'Autenticando credenciais...';
-        case 'PROFILE_LOADING': return 'Carregando perfil do usuário...';
-        case 'TENANT_VALIDATING': return 'Validando workspace...';
-        case 'TENANT_RECOVERING': return 'Recuperando workspace...';
-        case 'MEMBERSHIP_RECOVERING': return 'Verificando acessos...';
-        default: return 'Sincronizando ambiente...';
-      }
-    };
- 
      return (
-       <div className="flex h-screen items-center justify-center bg-background">
-         <div className="flex flex-col items-center gap-6 max-w-sm text-center animate-in fade-in duration-700">
-           <div className="relative">
-              <div className="h-16 w-16 rounded-full border-4 border-primary/10 border-t-primary animate-spin" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="h-3 w-3 rounded-full bg-primary animate-pulse" />
-              </div>
-           </div>
-           <div className="space-y-2">
-             <p className="text-base font-black tracking-tighter uppercase">Enterprise Integrity Check</p>
-             <p className="text-xs text-muted-foreground font-medium animate-pulse">
-               {getMessage()}
-             </p>
-           </div>
-           <div className="flex flex-col gap-2 items-center">
-             <div className="px-3 py-1 rounded-md bg-muted/50 border text-[9px] font-mono text-muted-foreground uppercase tracking-widest">
-               State: {state}
-             </div>
-             <div suppressHydrationWarning className="text-[9px] font-mono text-muted-foreground/40">Trace: {traceId}</div>
-           </div>
+       <div role="status" className="flex h-dvh items-center justify-center bg-background p-6">
+         <div className="flex flex-col items-center gap-3 text-center">
+           <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+           <p className="text-sm text-muted-foreground">Carregando sua conta…</p>
          </div>
        </div>
      );
@@ -103,46 +74,36 @@ export function AppLayout() {
 
    if (state === 'ERROR') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="max-w-md w-full space-y-8 text-center animate-in fade-in zoom-in duration-500">
-          <div className="mx-auto w-20 h-20 bg-destructive/10 rounded-full flex items-center justify-center shadow-inner">
-            <ShieldAlert className="w-10 h-10 text-destructive" />
-          </div>
-          
+      <div className="flex min-h-dvh items-center justify-center bg-background p-6">
+        <div className="w-full max-w-md space-y-6 text-center">
+          <ShieldAlert className="mx-auto h-10 w-10 text-destructive" aria-hidden="true" />
           <div className="space-y-2">
-            <h1 className="text-3xl font-black tracking-tighter">System Fault Detected</h1>
-            <p className="text-muted-foreground font-medium">
-              We encountered a barrier while loading your enterprise workspace.
+            <h1 className="text-2xl font-semibold tracking-tight">Não foi possível abrir sua conta</h1>
+            <p className="text-sm text-muted-foreground">
+              Confira a conexão e tente de novo. Se continuar, saia e entre outra vez.
             </p>
-            <div className="mt-4 p-4 rounded-xl bg-destructive/[0.03] border border-destructive/10 text-left">
-               <p className="text-[10px] font-bold text-destructive uppercase tracking-widest mb-2 underline">Diagnostic Report</p>
-               <p className="text-xs font-mono text-foreground leading-relaxed">
-                 {error || 'Identity confirmed but Tenant Context (Company) is missing for ' + user?.email}
-               </p>
-            </div>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
             <Button size="lg" onClick={() => {
               setRetryCount(prev => prev + 1);
               refreshContext();
-            }} className="gap-2 font-bold h-12 shadow-lg shadow-primary/20">
-              <RefreshCcw className={`w-4 h-4 ${retryCount > 0 ? 'animate-spin' : ''}`} />
-              Re-establish Connection
+            }} className="h-12 gap-2">
+              <RefreshCcw className="h-4 w-4" />
+              Tentar de novo
             </Button>
-            <Button variant="ghost" onClick={() => logout()} className="gap-2 text-muted-foreground h-12">
-              <LogOut className="w-4 h-4" />
-              Abandon Session
+            <Button variant="ghost" onClick={() => logout()} className="h-12 gap-2 text-muted-foreground">
+              <LogOut className="h-4 w-4" />
+              Sair da conta
             </Button>
           </div>
-          
-          <div className="pt-6 border-t flex flex-col items-center gap-2">
-            <p className="text-[9px] text-muted-foreground uppercase font-black tracking-[0.2em]">Reference Metrics</p>
-            <div className="flex gap-4">
-              <div suppressHydrationWarning className="text-[10px] font-mono text-muted-foreground">Trace: {traceId}</div>
-              <div className="text-[10px] font-mono text-muted-foreground">Retries: {retryCount}</div>
-            </div>
-          </div>
+
+          {/* Para quem for pedir ajuda: o motivo técnico fica recolhido. */}
+          <details className="border-t pt-4 text-left text-xs text-muted-foreground">
+            <summary className="cursor-pointer py-2">Detalhes para o suporte</summary>
+            <p className="mt-1 break-words font-mono">{error || 'Conta sem empresa vinculada.'}</p>
+            <p suppressHydrationWarning className="mt-1 font-mono">Código: {traceId} · tentativas: {retryCount}</p>
+          </details>
         </div>
       </div>
     );
@@ -156,8 +117,7 @@ export function AppLayout() {
          <div className="flex flex-col items-center gap-4 text-center">
            <Loader2 className="h-8 w-8 text-primary animate-spin" />
            <div className="space-y-1">
-             <p className="text-sm font-bold">Sincronizando Workspace...</p>
-             <p className="text-xs text-muted-foreground">Estabelecendo conexão segura com seu tenant.</p>
+             <p className="text-sm text-muted-foreground">Carregando sua empresa…</p>
            </div>
          </div>
        </div>

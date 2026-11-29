@@ -9,7 +9,7 @@ import {
   Settings,
   Zap,
   Headset,
-  Monitor,
+ 
   ShieldCheck,
   Sparkles,
   Share2,
@@ -56,6 +56,8 @@ interface MenuItem {
   icon: React.ComponentType<{ className?: string }>;
   to: string;
   notify?: 'inbox';
+  /** Tela técnica: só aparece para dono e administrador. */
+  soAdmin?: boolean;
 }
 
 /* `accent` virou vazio em todas as categorias e fica como campo para não
@@ -78,7 +80,7 @@ const menuGroups: { label: string; accent: string; items: MenuItem[] }[] = [
       { title: 'Leads', icon: Users, to: '/leads' },
       { title: 'Pipeline', icon: GitPullRequest, to: '/pipeline' },
       { title: 'Tarefas', icon: ListChecks, to: '/tarefas' },
-      { title: 'Forms', icon: FileText, to: '/forms' },
+      { title: 'Formulários', icon: FileText, to: '/forms' },
       { title: 'Alt Quiz', icon: Sparkles, to: '/quizzes' },
     ],
   },
@@ -94,7 +96,7 @@ const menuGroups: { label: string; accent: string; items: MenuItem[] }[] = [
     label: 'Automação',
     accent: '',
     items: [
-      { title: 'Automations', icon: Zap, to: '/automations' },
+      { title: 'Automações', icon: Zap, to: '/automations' },
       { title: 'Meta Lead Ads', icon: Share2, to: '/integrations/meta' },
     ],
   },
@@ -103,8 +105,7 @@ const menuGroups: { label: string; accent: string; items: MenuItem[] }[] = [
     accent: '',
     items: [
       { title: 'Analytics', icon: BarChart3, to: '/analytics' },
-      { title: 'TV Mode', icon: Monitor, to: '/analytics/tv' },
-      { title: 'Observability', icon: ShieldCheck, to: '/observability' },
+      { title: 'Saúde do sistema', icon: ShieldCheck, to: '/observability', soAdmin: true },
     ],
   },
 ];
@@ -157,7 +158,8 @@ function isActivePath(pathname: string, to: string): boolean {
 }
 
 export function AppSidebar() {
-  const { company, user, logout } = useAuth();
+  const { company, user, logout, membership } = useAuth();
+  const administra = membership?.role === 'owner' || membership?.role === 'admin';
   const { unreadCount } = useInboxNotifications(company?.id);
   const location = useLocation();
   const { state, toggleSidebar, isMobile } = useSidebar();
@@ -223,7 +225,7 @@ export function AppSidebar() {
             <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.items.map((item) => {
+                {group.items.filter((i) => !i.soAdmin || administra).map((item) => {
                   const active = isActivePath(location.pathname, item.to);
                   return (
                     <SidebarMenuItem key={item.title}>

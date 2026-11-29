@@ -96,6 +96,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ConfirmarAcao } from "@/components/shared/ConfirmarAcao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -469,9 +470,11 @@ function NotesTab({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const [notaParaExcluir, setNotaParaExcluir] = useState<string | null>(null);
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteLeadNote(id),
     onSuccess: () => {
+      setNotaParaExcluir(null);
       qc.invalidateQueries({ queryKey: ["lead-notes", leadId] });
       toast.success("Anotação removida");
     },
@@ -518,12 +521,13 @@ function NotesTab({
           <span className="text-xs text-muted-foreground">
             {n.author_name || "—"} · {fmt(n.created_at)}
           </span>
-          <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          {/* No toque não existe passar o mouse: abaixo de `md` as ações ficam sempre visíveis. */}
+          <div className="flex items-center gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
             {n.scheduled_for && (
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs"
+                className="h-7 text-xs max-md:h-11"
                 onClick={() => doneMutation.mutate({ id: n.id, done: !n.done })}
               >
                 {n.done ? "Reabrir" : "Concluir"}
@@ -532,9 +536,10 @@ function NotesTab({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-destructive"
-              onClick={() => deleteMutation.mutate(n.id)}
+              className="h-7 w-7 max-md:h-11 max-md:w-11 text-muted-foreground hover:text-destructive"
+              onClick={() => setNotaParaExcluir(n.id)}
               title="Remover anotação"
+              aria-label="Remover anotação"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
@@ -646,6 +651,15 @@ function NotesTab({
           )}
         </div>
       )}
+      <ConfirmarAcao
+        aberto={!!notaParaExcluir}
+        titulo="Remover esta anotação?"
+        descricao="O texto e o compromisso agendado nela são apagados. Não dá para desfazer."
+        rotulo="Remover anotação"
+        pendente={deleteMutation.isPending}
+        aoConfirmar={() => notaParaExcluir && deleteMutation.mutate(notaParaExcluir)}
+        aoFechar={() => setNotaParaExcluir(null)}
+      />
     </div>
   );
 }
@@ -682,9 +696,11 @@ function AttachmentsTab({ leadId, companyId }: { leadId: string; companyId: stri
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const [anexoParaExcluir, setAnexoParaExcluir] = useState<LeadAttachment | null>(null);
   const deleteMutation = useMutation({
     mutationFn: (a: LeadAttachment) => deleteLeadAttachment(a),
     onSuccess: () => {
+      setAnexoParaExcluir(null);
       qc.invalidateQueries({ queryKey: ["lead-attachments", leadId] });
       toast.success("Anexo removido");
     },
@@ -771,9 +787,10 @@ function AttachmentsTab({ leadId, companyId }: { leadId: string; companyId: stri
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
-                onClick={() => deleteMutation.mutate(a)}
+                className="h-8 w-8 max-md:h-11 max-md:w-11 shrink-0 text-muted-foreground transition-opacity hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                onClick={() => setAnexoParaExcluir(a)}
                 title={`Remover ${a.file_name}`}
+                aria-label={`Remover ${a.file_name}`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -781,6 +798,15 @@ function AttachmentsTab({ leadId, companyId }: { leadId: string; companyId: stri
           ))}
         </div>
       )}
+      <ConfirmarAcao
+        aberto={!!anexoParaExcluir}
+        titulo={`Remover ${anexoParaExcluir?.file_name ?? 'o arquivo'}?`}
+        descricao="O arquivo é apagado deste lead e não dá para recuperar."
+        rotulo="Remover arquivo"
+        pendente={deleteMutation.isPending}
+        aoConfirmar={() => anexoParaExcluir && deleteMutation.mutate(anexoParaExcluir)}
+        aoFechar={() => setAnexoParaExcluir(null)}
+      />
     </div>
   );
 }

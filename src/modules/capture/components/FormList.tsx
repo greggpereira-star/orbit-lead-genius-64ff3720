@@ -46,10 +46,8 @@ function EmbedDialog({ form }: { form: Form }) {
    MoreVertical, 
    ExternalLink, 
    Trash2, 
-   Copy,
    Edit3,
    Eye,
-   BarChart3,
    Code2,
    ClipboardCheck,
    AlertCircle,
@@ -69,6 +67,7 @@ function EmbedDialog({ form }: { form: Form }) {
  import { Input } from '@/components/ui/input';
  import { toast } from 'sonner';
  import { logger } from '@/core/observability/logger';
+import { ConfirmarAcao } from '@/components/shared/ConfirmarAcao';
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -117,15 +116,17 @@ export function FormList({ onEdit, onCreate }: FormListProps) {
      });
    }, [forms, isLoading, isError, company?.id]);
 
+  const [paraExcluir, setParaExcluir] = React.useState<Form | null>(null);
   const deleteMutation = useMutation({
     mutationFn: (id: string) => formService.deleteForm(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['forms'] });
-      toast.success('Form deleted');
+      setParaExcluir(null);
+      toast.success('Formulário excluído');
     },
     onError: (error: any) => {
       logger.error('Failed to delete form', { error });
-      toast.error('Failed to delete form');
+      toast.error('Não foi possível excluir o formulário.');
     }
   });
 
@@ -164,7 +165,7 @@ export function FormList({ onEdit, onCreate }: FormListProps) {
          </div>
          <Button onClick={() => refetch()} variant="outline" className="gap-2">
            <RefreshCcw className="h-4 w-4" />
-           Try Again
+           Tentar de novo
          </Button>
        </Card>
      );
@@ -229,25 +230,17 @@ export function FormList({ onEdit, onCreate }: FormListProps) {
             <div className="absolute top-2 right-4">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" onClick={(e) => e.stopPropagation()} className="h-6 w-6 rounded-full bg-white/10 hover:bg-white/20 text-white border-none backdrop-blur-sm transition-all">
+                  <Button variant="ghost" size="icon" onClick={(e) => e.stopPropagation()} aria-label={`Opções do formulário ${form.name}`} className="h-6 w-6 max-md:h-9 max-md:w-9 rounded-full bg-white/10 hover:bg-white/20 text-white border-none backdrop-blur-sm transition-all">
                     <MoreVertical className="h-3.5 w-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48 rounded-xl p-1 shadow-xl border-slate-200/60">
-                  <DropdownMenuItem onClick={() => onEdit(form.id)} className="gap-2.5 rounded-lg py-2.5 cursor-pointer">
+                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(form.id); }} className="gap-2.5 rounded-lg py-2.5 cursor-pointer">
                     <Edit3 className="h-3.5 w-3.5 text-slate-500" /> 
                     <span className="font-semibold text-xs">Editar</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="gap-2.5 rounded-lg py-2.5 cursor-pointer">
-                    <Copy className="h-3.5 w-3.5 text-slate-500" /> 
-                    <span className="font-semibold text-xs">Duplicar</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="gap-2.5 rounded-lg py-2.5 cursor-pointer">
-                    <BarChart3 className="h-3.5 w-3.5 text-slate-500" /> 
-                    <span className="font-semibold text-xs">Relatórios</span>
-                  </DropdownMenuItem>
                   <DropdownMenuSeparator className="my-1" />
-                  <DropdownMenuItem className="gap-2.5 rounded-lg py-2.5 text-destructive focus:text-destructive focus:bg-destructive/5 cursor-pointer" onClick={() => deleteMutation.mutate(form.id)}>
+                  <DropdownMenuItem className="gap-2.5 rounded-lg py-2.5 text-destructive focus:text-destructive focus:bg-destructive/5 cursor-pointer" onClick={(e) => { e.stopPropagation(); setParaExcluir(form); }}>
                     <Trash2 className="h-3.5 w-3.5" /> 
                     <span className="font-semibold text-xs">Excluir</span>
                   </DropdownMenuItem>
@@ -306,6 +299,21 @@ export function FormList({ onEdit, onCreate }: FormListProps) {
           </CardContent>
         </Card>
       ))}
+      {/* Fora dos cartões: um clique dentro da janela subiria até o cartão e abriria o editor. */}
+      <ConfirmarAcao
+        aberto={!!paraExcluir}
+        titulo={`Excluir o formulário ${paraExcluir?.name ?? ''}?`}
+        descricao={
+          <>
+            Somem junto os campos, os envios{paraExcluir && metricas?.[paraExcluir.id]?.enviados ? ` (${metricas[paraExcluir.id].enviados.toLocaleString('pt-BR')})` : ''} e os
+            rascunhos deste formulário, e o link público deixa de funcionar. Os leads continuam na tela de Leads. Não dá para desfazer.
+          </>
+        }
+        rotulo="Excluir formulário"
+        pendente={deleteMutation.isPending}
+        aoConfirmar={() => paraExcluir && deleteMutation.mutate(paraExcluir.id)}
+        aoFechar={() => setParaExcluir(null)}
+      />
     </div>
   );
 }

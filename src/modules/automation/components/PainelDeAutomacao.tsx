@@ -1,3 +1,4 @@
+import { ConfirmarAcao } from '@/components/shared/ConfirmarAcao';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -58,9 +59,11 @@ export function PainelDeAutomacao() {
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Não foi possível alterar.'),
   });
 
+  const [regraParaExcluir, setRegraParaExcluir] = useState<{ id: string; name: string } | null>(null);
   const excluir = useMutation({
     mutationFn: (id: string) => automationService.excluirRegra(id),
     onSuccess: () => {
+      setRegraParaExcluir(null);
       toast.success('Regra excluída.');
       qc.invalidateQueries({ queryKey: ['automation-rules', companyId] });
     },
@@ -112,7 +115,7 @@ export function PainelDeAutomacao() {
               etapas={etapas ?? []} equipe={equipe ?? []}
               onEditar={() => { setEmEdicao(r); setDialogAberto(true); }}
               onAlternar={(ativa) => alternar.mutate({ id: r.id, ativa })}
-              onExcluir={() => excluir.mutate(r.id)}
+              onExcluir={() => setRegraParaExcluir({ id: r.id, name: r.name })}
             />
           ))}
         </div>
@@ -164,6 +167,16 @@ export function PainelDeAutomacao() {
           )}
         </div>
       </div>
+
+      <ConfirmarAcao
+        aberto={!!regraParaExcluir}
+        titulo={`Excluir a regra ${regraParaExcluir?.name ?? ''}?`}
+        descricao="Ela deixa de rodar, e somem junto o histórico de execuções e os envios que estiverem aguardando o horário. Para só pausar, use a chave ao lado do nome. Não dá para desfazer."
+        rotulo="Excluir regra"
+        pendente={excluir.isPending}
+        aoConfirmar={() => regraParaExcluir && excluir.mutate(regraParaExcluir.id)}
+        aoFechar={() => setRegraParaExcluir(null)}
+      />
 
       <RegraDialog
         aberto={dialogAberto} onFechar={() => setDialogAberto(false)}
@@ -247,10 +260,10 @@ function CartaoDaRegra({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Switch checked={regra.is_active} onCheckedChange={onAlternar} />
-          <Button variant="ghost" size="icon" className="h-8 w-8 max-sm:h-10 max-sm:w-10" onClick={onEditar}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 max-sm:h-10 max-sm:w-10" onClick={onEditar} aria-label={`Editar a regra ${regra.name}`}>
             <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8 max-sm:h-10 max-sm:w-10" onClick={onExcluir}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 max-sm:h-10 max-sm:w-10" onClick={onExcluir} aria-label={`Excluir a regra ${regra.name}`}>
             <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
         </div>

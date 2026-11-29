@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createFileRoute } from "@tanstack/react-router";
+import { ConfirmarAcao } from "@/components/shared/ConfirmarAcao";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { 
@@ -209,9 +210,11 @@ function MetaIntegrationsPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const [confirmarDesconexao, setConfirmarDesconexao] = useState(false);
   const disstartMutation = useMutation({
     mutationFn: () => disconnect(),
     onSuccess: () => {
+      setConfirmarDesconexao(false);
       toast.success("Conta Meta desconectada");
       qc.invalidateQueries({ queryKey: ["meta-connection"] });
     },
@@ -523,7 +526,7 @@ function MetaIntegrationsPage() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => disstartMutation.mutate()}
+              onClick={() => setConfirmarDesconexao(true)}
               disabled={disstartMutation.isPending}
               className="h-8 max-md:h-11 text-muted-foreground hover:text-destructive"
             >
@@ -537,6 +540,16 @@ function MetaIntegrationsPage() {
           </div>
         )}
       </motion.div>
+
+      <ConfirmarAcao
+        aberto={confirmarDesconexao}
+        titulo="Desconectar a conta Meta?"
+        descricao="Os leads novos dos anúncios param de entrar até você conectar de novo e escolher as páginas. Os leads que já chegaram continuam no sistema."
+        rotulo="Desconectar"
+        pendente={disstartMutation.isPending}
+        aoConfirmar={() => disstartMutation.mutate()}
+        aoFechar={() => setConfirmarDesconexao(false)}
+      />
 
       <EscolherPaginasMeta
         aberto={escolhendoPaginas}
@@ -738,7 +751,7 @@ function MetaIntegrationsPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs"
+                    className="h-7 text-xs max-md:h-11"
                     onClick={() => reprocessMutation.mutate()}
                     disabled={reprocessMutation.isPending}
                   >

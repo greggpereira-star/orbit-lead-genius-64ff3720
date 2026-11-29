@@ -70,7 +70,7 @@ function DashboardPage() {
                 key={r.days}
                 onClick={() => setDays(r.days)}
                 className={cn(
-                  'rounded px-3 py-1.5 text-xs font-medium transition',
+                  'rounded px-3 py-1.5 text-xs font-medium transition max-md:min-h-11 max-md:min-w-11',
                   days === r.days ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >

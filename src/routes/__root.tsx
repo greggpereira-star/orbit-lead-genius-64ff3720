@@ -60,7 +60,7 @@ function ErrorComponent({ error, reset }: { error: any; reset: () => void }) {
         <div className="max-w-sm text-center space-y-4">
           <Loader2 className="mx-auto h-8 w-8 text-primary animate-spin" />
           <p className="font-bold text-sm">Atualizando aplicação...</p>
-          <p className="text-xs text-muted-foreground">Detectamos uma nova versão. Sincronizando ambiente enterprise.</p>
+          <p className="text-xs text-muted-foreground">Há uma versão nova do sistema. Recarregue para continuar.</p>
           <Button onClick={() => window.location.reload()} size="sm">
             Recarregar Agora
           </Button>
@@ -86,7 +86,7 @@ function ErrorComponent({ error, reset }: { error: any; reset: () => void }) {
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            Tentar de novo
           </button>
           <a
             href="/"
