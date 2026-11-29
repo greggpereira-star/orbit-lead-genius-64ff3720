@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter, Link } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { escreverParametros, lerParametros } from "./lib/parametrosDaUrl";
 
 function DefaultNotFound() {
   return (
@@ -60,6 +61,8 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     context: { queryClient },
+    parseSearch: lerParametros,
+    stringifySearch: escreverParametros,
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
     defaultErrorComponent: DefaultError as never,

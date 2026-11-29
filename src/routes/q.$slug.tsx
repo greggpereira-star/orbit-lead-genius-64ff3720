@@ -1,33 +1,20 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { Suspense } from 'react';
-import { z } from 'zod';
 import { QuizPlayer } from '@/modules/quiz/components/QuizPlayer';
 import { quizService } from '@/modules/quiz/services/quizService';
+import { buscaDoQuiz, CHAVES_DE_RASTREIO } from '@/modules/quiz/lib/buscaDoQuiz';
 
 const getRequestHost = createServerFn({ method: 'GET' }).handler(async () => {
   const { getRequest } = await import('@tanstack/react-start/server');
   return getRequest()?.headers.get('host') ?? null;
 });
 
-const searchSchema = z.object({
-  preview: z.union([z.literal('1'), z.literal('true'), z.literal(1), z.boolean()]).optional(),
-  utm_source: z.string().optional(),
-  utm_medium: z.string().optional(),
-  utm_campaign: z.string().optional(),
-  utm_content: z.string().optional(),
-  utm_term: z.string().optional(),
-  fbclid: z.string().optional(),
-  gclid: z.string().optional(),
-});
-
-const TRACKING_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid', 'gclid'] as const;
-
 const DEFAULT_TITLE = 'Quiz interativo';
 const DEFAULT_DESCRIPTION = 'Responda o quiz e receba seu resultado personalizado.';
 
 export const Route = createFileRoute('/q/$slug')({
-  validateSearch: (s) => searchSchema.parse(s),
+  validateSearch: (s) => buscaDoQuiz.parse(s),
   loader: async ({ params }) => {
     const host = (await getRequestHost().catch(() => null)) ?? undefined;
     const data = await quizService.getPublishedBySlug(params.slug, host).catch(() => null);
@@ -61,7 +48,7 @@ function QuizPage() {
   const loaderData = Route.useLoaderData();
   const isPreview = search.preview === '1' || search.preview === 'true' || search.preview === 1 || search.preview === true;
   const tracking: Record<string, string> = {};
-  for (const key of TRACKING_KEYS) {
+  for (const key of CHAVES_DE_RASTREIO) {
     const value = search[key];
     if (value) tracking[key] = value;
   }
