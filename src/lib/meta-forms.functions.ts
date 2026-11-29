@@ -150,7 +150,7 @@ export const listMetaForms = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("meta_lead_forms")
         .select(
-          "id, page_id, page_name, form_id, form_name, status, leads_count, questions, last_synced_at, is_active",
+          "id, page_id, page_name, form_id, form_name, status, questions, last_synced_at, is_active",
         )
         .eq("company_id", companyId)
         .order("page_name", { ascending: true }),
@@ -167,9 +167,17 @@ export const listMetaForms = createServerFn({ method: "GET" })
       mapByFormId.set((m as { form_id: string }).form_id, m);
     }
 
+    const { contarLeadsPorFormulario } = await import("@/lib/meta-contagem.server");
+    const leadsPorForm = await contarLeadsPorFormulario(
+      supabaseAdmin,
+      companyId,
+      (formsRes.data ?? []).map((f) => (f as { form_id: string }).form_id),
+    );
+
     return {
       forms: (formsRes.data ?? []).map((f) => ({
         ...f,
+        leads_no_sistema: leadsPorForm.get((f as { form_id: string }).form_id) ?? null,
         mapping: mapByFormId.get((f as { form_id: string }).form_id) ?? null,
       })),
     };

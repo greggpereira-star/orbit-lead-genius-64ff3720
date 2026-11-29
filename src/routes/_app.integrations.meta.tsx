@@ -1009,7 +1009,7 @@ function MetaIntegrationsPage() {
                         </th>
                         <th className="text-left py-3 px-6 font-medium text-xs text-muted-foreground">Formulário</th>
                         <th className="text-left py-3 px-6 font-medium text-xs text-muted-foreground">Status</th>
-                        <th className="text-right py-3 px-6 font-medium text-xs text-muted-foreground">Leads</th>
+                        <th className="text-right py-3 px-6 font-medium text-xs text-muted-foreground" title="Leads deste formulário que estão na tela de Leads">Leads no sistema</th>
                         <th className="text-right py-3 px-6 font-medium text-xs text-muted-foreground">Ações</th>
                       </tr>
                     </thead>
@@ -1090,7 +1090,7 @@ function MetaIntegrationsPage() {
                               )}
                             </td>
                             <td className="py-4 px-6 text-right">
-                              <span className="text-base font-semibold tabular-nums">{f.leads_count ?? 0}</span>
+                              <span className="text-base font-semibold tabular-nums">{f.leads_no_sistema ?? "—"}</span>
                             </td>
                             <td className="py-4 px-6 text-right">
                               <div className="flex items-center justify-end gap-1">
