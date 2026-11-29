@@ -17,6 +17,9 @@ import { partialSubmissionService } from '../services/partialSubmissionService';
 import { usePixelTracking } from '@/modules/tracking/usePixelTracking';
 import { newEventId } from '@/core/tracking/pixels';
 import { ConsentimentoLGPD, type Consentimentos } from './ConsentimentoLGPD';
+import {
+  encerrarSessao, esquecerSessaoAntiga, guardarSessao, lerSessao, lerSessaoAntiga,
+} from '../lib/sessaoDoFormulario';
 
 /**
  * Origem de quem embutiu o formulário.
@@ -76,9 +79,7 @@ export function PublicFormRenderer({ slug }: PublicFormRendererProps) {
      ele É a credencial do rascunho — nome, e-mail e telefone em digitação.
      `Math.random` no V8 é xorshift128+, previsível a partir de saídas
      observadas, e aqui dava ~52 bits contra os 122 do UUID v4. */
-  const [sessionId] = useState(
-    () => localStorage.getItem(`lf_session_${slug}`) || crypto.randomUUID(),
-  );
+  const [sessionId, setSessionId] = useState(() => lerSessao(slug) || crypto.randomUUID());
   const [resumePrompt, setResumePrompt] = useState(false);
   /* Desmarcado. O art. 8º da LGPD pede manifestação livre e inequívoca — uma
      caixa já marcada é o contrário disso. */
@@ -237,10 +238,19 @@ export function PublicFormRenderer({ slug }: PublicFormRendererProps) {
   }, [currentStep, submitted, resumePrompt, form, isLoading, noModal]);
 
   useEffect(() => {
-    localStorage.setItem(`lf_session_${slug}`, sessionId);
+    guardarSessao(slug, sessionId);
     
     const loadPartial = async () => {
       if (form?.id) {
+        const herdada = lerSessaoAntiga(slug);
+        if (herdada) {
+          const rascunho = await partialSubmissionService.getPartial(slug, form.id, herdada);
+          esquecerSessaoAntiga(slug);
+          if (rascunho && rascunho.status !== 'completed') {
+            setSessionId(herdada);
+            return;
+          }
+        }
         const data = await partialSubmissionService.getPartial(slug, form.id, sessionId);
         if (data && data.status !== 'completed') {
           setPartialData(data);
@@ -427,6 +437,9 @@ export function PublicFormRenderer({ slug }: PublicFormRendererProps) {
          }
 
         partialSubmissionService.clearLocal(form.id, sessionId);
+        // Envio aceito: o próximo preenchimento neste aparelho é outro lead.
+        encerrarSessao(slug);
+        setSessionId(crypto.randomUUID());
         
         if (form.settings.redirect_url) {
           // Se houver redirect, dar um pequeno delay para o usuário ver o feedback ou garantir que as mensagens de sucesso sejam processadas
@@ -530,7 +543,13 @@ export function PublicFormRenderer({ slug }: PublicFormRendererProps) {
       style={corValida ? ({ ['--primary' as any]: corValida } as React.CSSProperties) : undefined}
     >
       <form 
-        onSubmit={handleSubmit(onSubmit)}
+        /* Em etapas, "enviar o formulário" (botão ou Enter) é avançar; só a
+           última etapa envia. */
+        onSubmit={(e) => {
+          if (!isMultiStep) return void handleSubmit(onSubmit)(e);
+          e.preventDefault();
+          void handleNext();
+        }}
         className="w-full mx-auto p-0 animate-in fade-in duration-700 flex-1 min-h-0 flex flex-col" 
         style={{ color: 'var(--foreground)' }}
       >
@@ -712,6 +731,7 @@ export function PublicFormRenderer({ slug }: PublicFormRendererProps) {
           <div className="flex gap-2.5">
             {isMultiStep && currentStep > 0 && (
               <Button
+                type="button"
                 variant="outline"
                 onClick={handleBack}
                 className="h-12 px-5 font-medium shrink-0"
@@ -721,11 +741,7 @@ export function PublicFormRenderer({ slug }: PublicFormRendererProps) {
             )}
 
             <Button
-              type={isMultiStep ? "button" : "submit"}
-              onClick={isMultiStep ? (e) => {
-                e.preventDefault();
-                handleNext();
-              } : undefined}
+              type="submit"
               disabled={isSubmitting}
               style={corValida ? { backgroundColor: corValida, color: textoSobreACor } : undefined}
               className="flex-1 h-12 text-[15px] font-semibold tracking-[-0.01em] shadow-md shadow-primary/15 transition-all hover:brightness-[1.06] active:scale-[0.99] bg-primary text-white"
