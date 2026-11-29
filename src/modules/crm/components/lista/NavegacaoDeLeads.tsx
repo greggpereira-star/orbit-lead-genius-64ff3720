@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
@@ -26,8 +27,9 @@ export interface FiltroLigado { rotulo: string; aoTirar: () => void }
  * Acompanha a rolagem em telas altas.
  */
 export function NavegacaoDeLeads({
-  etapas, etapaAtiva, aoMudarEtapa, busca, aoBuscar, filtros, ligados, aoLimpar, resultado, filtrando, acoes,
+  carregando, etapas, etapaAtiva, aoMudarEtapa, busca, aoBuscar, filtros, ligados, aoLimpar, resultado, filtrando, acoes,
 }: {
+  carregando: boolean;
   etapas: AbaDeEtapa[];
   etapaAtiva: string;
   aoMudarEtapa: (id: string) => void;
@@ -44,7 +46,8 @@ export function NavegacaoDeLeads({
   return (
     <div className="sup-tonal z-20 space-y-2 py-2 [@media(min-width:768px)_and_(min-height:700px)]:sticky [@media(min-width:768px)_and_(min-height:700px)]:-top-6">
       <nav aria-label="Etapas do funil" className="cartao flex gap-[5px] overflow-x-auto p-[5px]">
-        {etapas.map((e) => {
+        {carregando && [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-11 w-[89px] shrink-0 rounded-[11px] md:h-[34px]" />)}
+        {!carregando && etapas.map((e) => {
           const ativa = etapaAtiva === e.id;
           return (
             <button

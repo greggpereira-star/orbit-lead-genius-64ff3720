@@ -292,6 +292,9 @@ function LeadsPage() {
     onError: (e: Error) => toast.error(e.message || 'Não foi possível excluir os leads.'),
   });
 
+  /* Enquanto não há dado, a tela mostra espera, nunca zero. `isPending` cobre
+     também o instante em que a consulta ainda nem começou. */
+  const carregando = leadsQuery.isPending || stagesQuery.isPending;
   const todos = useMemo(() => leadsQuery.data ?? [], [leadsQuery.data]);
   // Relógio da tela: renova quando a lista renova, para "há 3 h" e os grupos de data baterem entre si.
   const agora = useMemo(() => Date.now(), [leadsQuery.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -521,6 +524,7 @@ function LeadsPage() {
       </div>
 
       <ResumoDeLeads
+        carregando={carregando}
         focos={focos}
         origens={origensDoFiltro.slice(0, 3).map((o) => ({ nome: o.valor, n: o.n }))}
         totalComOrigem={origensDoFiltro.reduce((s, o) => s + o.n, 0)}
@@ -529,6 +533,7 @@ function LeadsPage() {
       />
 
       <NavegacaoDeLeads
+        carregando={carregando}
         etapas={[
           { id: 'all', nome: 'Todas', n: contar({ etapa: 'all' }) },
           ...stages.map((s) => ({ id: s.id, nome: s.name, cor: s.color, n: contar({ etapa: s.id }) })),
@@ -540,8 +545,8 @@ function LeadsPage() {
         filtros={barra}
         ligados={ligados}
         aoLimpar={limpar}
-        filtrando={filtrando}
-        resultado={leadsQuery.isLoading ? 'Carregando…' : `${leads.length} ${leads.length === 1 ? 'lead' : 'leads'}${filtrando && leads.length !== todos.length ? ` de ${todos.length}` : ''}`}
+        filtrando={filtrando && !carregando}
+        resultado={carregando ? 'Carregando leads…' : `${leads.length} ${leads.length === 1 ? 'lead' : 'leads'}${filtrando && leads.length !== todos.length ? ` de ${todos.length}` : ''}`}
         acoes={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -595,9 +600,9 @@ function LeadsPage() {
       )}
 
       <div className="cartao @container shrink-0">
-        {leadsQuery.isLoading ? (
+        {carregando ? (
           <div className="space-y-2 p-4">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
-        ) : leadsQuery.isError ? (
+        ) : leadsQuery.isError && !leadsQuery.data ? (
           <Vazio titulo="Não deu para carregar os leads." texto="Confira a conexão e tente de novo." acao={<Button variant="outline" onClick={() => leadsQuery.refetch()}>Tentar de novo</Button>} />
         ) : leads.length === 0 ? (
           filtrando
@@ -628,7 +633,7 @@ function LeadsPage() {
           })()
         )}
         <RodapeDaTabela
-          total={leads.length}
+          total={carregando ? 0 : leads.length}
           inicio={inicio}
           quantidade={leadsDaPagina.length}
           pagina={paginaAtual}

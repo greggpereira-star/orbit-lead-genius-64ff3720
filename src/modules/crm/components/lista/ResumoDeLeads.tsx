@@ -1,3 +1,4 @@
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 export interface Foco {
@@ -18,8 +19,9 @@ export interface OrigemDoResumo { nome: string; n: number }
  * atenção, cada número filtra a lista; à direita (1) de onde os leads vêm.
  */
 export function ResumoDeLeads({
-  focos, origens, totalComOrigem, origemAtiva, aoEscolherOrigem,
+  carregando, focos, origens, totalComOrigem, origemAtiva, aoEscolherOrigem,
 }: {
+  carregando: boolean;
   focos: Foco[];
   origens: OrigemDoResumo[];
   /** Soma de todas as origens, não só das mostradas: é a base das barras. */
@@ -27,6 +29,7 @@ export function ResumoDeLeads({
   origemAtiva: string;
   aoEscolherOrigem: (nome: string) => void;
 }) {
+  if (carregando) return <ResumoCarregando />;
   return (
     <section aria-label="Resumo dos leads" className="grid gap-[13px] lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
       <div role="group" aria-label="Filtrar por situação" className="cartao grid grid-cols-2 gap-[5px] p-2 sm:grid-cols-4">
@@ -87,6 +90,26 @@ export function ResumoDeLeads({
             ))}
           </ul>
         )}
+      </div>
+    </section>
+  );
+}
+
+/** Mesmo tamanho do resumo pronto e nenhum número: um zero provisório parece que os leads sumiram. */
+function ResumoCarregando() {
+  return (
+    <section aria-label="Resumo dos leads" aria-busy="true" className="grid gap-[13px] lg:grid-cols-[minmax(0,1.618fr)_minmax(0,1fr)]">
+      <div className="cartao grid grid-cols-2 gap-[5px] p-2 sm:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex min-h-[55px] flex-col justify-center gap-2 px-[13px] py-[5px] sm:min-h-[89px] sm:py-2">
+            <Skeleton className="h-[26px] w-[55px] sm:h-[34px]" />
+            <Skeleton className="h-[13px] w-full max-w-[89px]" />
+          </div>
+        ))}
+      </div>
+      <div className="cartao hidden flex-col justify-center gap-[3px] p-2 sm:flex">
+        <h2 className="px-2 text-xs font-medium leading-5 text-muted-foreground">De onde vêm</h2>
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[26px] w-full" />)}
       </div>
     </section>
   );
