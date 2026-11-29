@@ -38,6 +38,17 @@ export function dentroDaJanela(hora: number, janela: JanelaDeEnvio): boolean {
   return hora >= inicio || hora < fim;
 }
 
+/** Primeira hora cheia, daqui para a frente, em que a janela está aberta. */
+export function proximaAbertura(janela: JanelaDeEnvio, agora: Date = new Date()): Date {
+  const HORA = 3_600_000;
+  // São Paulo tem deslocamento de horas inteiras: a hora cheia em UTC é cheia lá também.
+  let t = (Math.floor(agora.getTime() / HORA) + 1) * HORA;
+  for (let i = 0; i < 48; i++, t += HORA) {
+    if (dentroDaJanela(horaEmSaoPaulo(new Date(t)), janela)) return new Date(t);
+  }
+  return new Date(agora.getTime() + HORA);
+}
+
 export type MotivoDeBloqueio = "opt_out" | "fora_do_horario" | "numero_invalido";
 
 export type DecisaoDeEnvio =

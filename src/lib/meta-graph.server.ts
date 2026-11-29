@@ -205,6 +205,8 @@ export interface MetaLead {
 
 export async function fetchLead(leadgenId: string, pageAccessToken: string): Promise<MetaLead> {
   return request<MetaLead>(`/${leadgenId}`, {
+    // Sem prazo, um pedido pendurado seguraria o evento em `processing` indefinidamente.
+    signal: AbortSignal.timeout(15_000),
     query: {
       access_token: pageAccessToken,
       fields: "id,created_time,ad_id,adset_id,campaign_id,form_id,field_data",

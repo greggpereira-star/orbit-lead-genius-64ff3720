@@ -27,9 +27,7 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
 
         const rawBody = await request.text();
         const signature = request.headers.get("x-hub-signature-256");
-        const { verifyMetaSignature, processMetaLeadEvent } = await import(
-          "@/lib/meta-lead-processor.server"
-        );
+        const { verifyMetaSignature } = await import("@/lib/meta-lead-processor.server");
         if (!verifyMetaSignature(rawBody, signature, appSecret)) {
           return new Response("Invalid signature", { status: 401 });
         }
@@ -55,26 +53,36 @@ export const Route = createFileRoute("/api/public/meta-webhook")({
           return new Response("ok", { status: 200 });
         }
 
+        const mudancas = (payload.entry ?? [])
+          .flatMap((entry) => entry.changes ?? [])
+          .filter((c) => c.field === "leadgen" && c.value?.leadgen_id && c.value?.page_id);
+        if (!mudancas.length) return new Response("ok", { status: 200 });
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { guardarEventos, reservarEvento, processarEvento } = await import("@/lib/meta-fila.server");
+
+        // Primeiro gravar, depois confirmar: sem gravação, a Meta precisa reenviar.
+        if (!(await guardarEventos(supabaseAdmin, mudancas))) {
+          return new Response("Try again", { status: 500 });
+        }
 
         // Process asynchronously so Meta gets 200 fast
+        const recebido = new Date().toISOString();
         void (async () => {
-          for (const entry of payload.entry ?? []) {
-            for (const change of entry.changes ?? []) {
-              if (change.field !== "leadgen") continue;
-              const v = change.value;
-              try {
-                await processMetaLeadEvent(supabaseAdmin as never, {
-                  leadgenId: v.leadgen_id,
-                  pageId: v.page_id,
-                  formId: v.form_id,
-                  adId: v.ad_id,
-                  createdTime: v.created_time ? new Date(v.created_time * 1000).toISOString() : undefined,
-                  rawPayload: change,
-                });
-              } catch (err) {
-                console.error("[meta-webhook] process failed:", err);
-              }
+          for (const change of mudancas) {
+            const v = change.value;
+            try {
+              if (!(await reservarEvento(supabaseAdmin, v.leadgen_id))) continue;
+              await processarEvento(supabaseAdmin as never, {
+                leadgen_id: v.leadgen_id,
+                page_id: v.page_id,
+                form_id: v.form_id ?? null,
+                ad_id: v.ad_id ?? null,
+                raw_payload: change,
+                received_at: recebido,
+              });
+            } catch (err) {
+              console.error("[meta-webhook] process failed:", err);
             }
           }
         })();

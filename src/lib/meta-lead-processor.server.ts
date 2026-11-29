@@ -221,9 +221,34 @@ export async function processMetaLeadEvent(
     .eq("page_id", input.pageId)
     .maybeSingle();
   const page = pageRes.data as PageRow | null;
+  // Erro de consulta não é "página desconectada": `failed` entra no reprocessamento.
+  if (pageRes.error) {
+    const message = `Falha ao consultar a página: ${(pageRes.error as { message?: string }).message ?? "erro"}`;
+    await recordEvent(admin, input, { status: "failed", error_message: message });
+    return { status: "failed", error: message };
+  }
   if (!page) {
     await recordEvent(admin, input, { status: "skipped", error_message: "Page not connected" });
     return { status: "skipped", error: "Page not connected" };
+  }
+
+  // Retomada de um processamento interrompido depois de gravar o lead: não duplica.
+  const jaEntrou = await admin
+    .from("leads")
+    .select("id")
+    .eq("company_id", page.company_id)
+    .eq("metadata->>meta_leadgen_id", input.leadgenId)
+    .limit(1)
+    .maybeSingle();
+  const leadExistente = jaEntrou.data as { id: string } | null;
+  if (leadExistente) {
+    await recordEvent(admin, input, {
+      status: "processed",
+      lead_id: leadExistente.id,
+      company_id: page.company_id,
+      processed_at: new Date().toISOString(),
+    });
+    return { status: "skipped", leadId: leadExistente.id };
   }
 
   // Resolve form + field mapping

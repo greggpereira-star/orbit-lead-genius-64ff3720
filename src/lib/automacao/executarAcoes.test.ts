@@ -33,7 +33,20 @@ describe("executarAcoes", () => {
     expect(r.resultados[0]).toMatchObject({ id: "a1", status: "ok", detalhe: "5527…" });
   });
 
-  it("'pulada' é decisão e também não se repete (opt-out, fora do horário)", async () => {
+  it("'adiada' (fora do horário) roda de novo; o que já saiu não repete", async () => {
+    const exec = vi.fn(async (a: AcaoDoJob) => ({ acao: a.action_type, status: "ok" as const }));
+    await executarAcoes(
+      acoes,
+      [
+        { id: "a1", acao: "enviar_template", status: "adiada", ate: "2026-10-16T11:00:00.000Z" },
+        { id: "a2", acao: "mover_etapa", status: "ok" },
+      ],
+      exec,
+    );
+    expect(exec.mock.calls.map((c) => c[0].id)).toEqual(["a1"]);
+  });
+
+  it("'pulada' é decisão e não se repete (opt-out, número inválido)", async () => {
     const exec = vi.fn(async (a: AcaoDoJob) => ({ acao: a.action_type, status: "ok" as const }));
     await executarAcoes(
       acoes,

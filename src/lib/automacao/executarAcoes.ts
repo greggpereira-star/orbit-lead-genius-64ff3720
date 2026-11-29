@@ -8,15 +8,17 @@
  *
  * Aqui, o resultado de cada ação é identificado pelo id dela. Na tentativa
  * seguinte, quem já terminou em `ok` (ou foi `pulada` por decisão) é carregado
- * sem executar; só `falhou` e o que nunca rodou vai de novo.
+ * sem executar; `falhou`, `adiada` e o que nunca rodou vão de novo.
  */
 
 export interface ResultadoDeAcao {
   /** Id da ação (`automation_actions.id`). */
   id: string;
   acao: string;
-  status: "ok" | "pulada" | "falhou";
+  status: "ok" | "pulada" | "falhou" | "adiada";
   detalhe?: string;
+  /** Só em "adiada": a partir de quando executar de novo (ISO). */
+  ate?: string;
 }
 
 export interface AcaoDoJob {
@@ -45,9 +47,9 @@ export async function executarAcoes(
 ): Promise<SaidaDoJob> {
   const feitas = new Map<string, ResultadoDeAcao>();
   for (const r of Array.isArray(anteriores) ? anteriores : []) {
-    // `pulada` NÃO se repete: foi uma decisão (opt-out, fora do horário). Rodar
-    // de novo no próximo minuto trocaria "decidimos não enviar" por "enviou
-    // porque o horário abriu" — e o lead teria sido avisado fora do combinado.
+    // `pulada` NÃO se repete: foi uma decisão (opt-out, número inválido). Fora do
+    // horário não é "pulada" e sim `adiada`: volta a rodar quando a janela abre,
+    // e o opt-out é conferido de novo nessa hora.
     if (r && typeof r.id === "string" && (r.status === "ok" || r.status === "pulada"))
       feitas.set(r.id, r);
   }

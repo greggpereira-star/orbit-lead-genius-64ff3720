@@ -183,16 +183,27 @@ describe("acaoEnviarWhatsApp — API oficial", () => {
     });
   });
 
-  it("fora do horário comercial: pulada", async () => {
-    vi.setSystemTime(new Date("2026-10-16T03:00:00Z")); // 00h em SP
-    const { db } = criarDb({
+  it("fora do horário comercial: ADIADA para a abertura, sem registrar envio pulado", async () => {
+    vi.setSystemTime(new Date("2026-10-16T03:20:00Z")); // 00h20 em SP
+    const { db, ops } = criarDb({
       tabelas: tabelasCloud(),
       rpc: { wa_obter_ou_criar_conversa: { data: "conv1" } },
     });
     const r = await acaoEnviarWhatsApp(db, job(), cfgTemplate, "enviar_template");
-    expect(r.status).toBe("pulada");
-    expect(r.detalhe).toContain("Fora da janela");
+    expect(r).toMatchObject({ status: "adiada", ate: "2026-10-16T11:00:00.000Z" }); // 08h em SP
+    expect(r.detalhe).toBe("para 16/10, 08:00: fora da janela (8h–21h)");
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(ops.some((o) => o.tabela === "whatsapp_messages" && o.op === "insert")).toBe(false);
+  });
+
+  it("opt-out vence o horário: de madrugada, quem pediu para parar é pulado e não adiado", async () => {
+    vi.setSystemTime(new Date("2026-10-16T03:00:00Z"));
+    const { db } = criarDb({
+      tabelas: tabelasCloud({ whatsapp_optouts: [{ phone: "5527996318075" }] }),
+      rpc: { wa_obter_ou_criar_conversa: { data: "conv1" } },
+    });
+    const r = await acaoEnviarWhatsApp(db, job(), cfgTemplate, "enviar_template");
+    expect(r.status).toBe("pulada");
   });
 
   it("alerta a número FIXO da empresa não é barrado pelo horário de lead", async () => {

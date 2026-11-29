@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { autorizarCron, respostaDeRecusa } from '@/lib/cron.server';
 import { executarAcoes, type ResultadoDeAcao } from '@/lib/automacao/executarAcoes';
+import { cancelarAdiadas, planejarJob } from '@/lib/automacao/adiamento';
 import { acaoAtribuirConversa, acaoEnviarWhatsApp, preencher } from '@/lib/automacao/acoesDeWhatsApp';
 import { acaoNotificarEquipe } from '@/lib/automacao/notificarEquipe';
 import { acaoCriarTarefa } from '@/lib/automacao/acaoCriarTarefa';
@@ -37,6 +38,8 @@ interface Job {
   attempts: number;
   /** Resultado da tentativa anterior: o que já deu certo não se repete. */
   resultado?: ResultadoDeAcao[] | null;
+  /** Preenchido quando o job esperou o horário de envio. */
+  run_after?: string | null;
 }
 
 interface Acao {
@@ -46,7 +49,7 @@ interface Acao {
   sort_order: number;
 }
 
-type Resultado = { acao: string; status: 'ok' | 'pulada' | 'falhou'; detalhe?: string };
+type Resultado = Omit<ResultadoDeAcao, 'id'>;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -78,9 +81,16 @@ export const Route = createFileRoute('/api/public/cron/automation-dispatch')({
           return null;
         });
 
+        // Lead da Meta que foi guardado e não terminou de entrar (queda, reinício).
+        const { recuperarEventosParados } = await import('@/lib/meta-fila.server');
+        const meta = await recuperarEventosParados(admin).catch((e) => {
+          console.error(JSON.stringify({ scope: 'cron', msg: 'meta_parados_falhou', erro: String(e) }));
+          return null;
+        });
+
         const { pendentes, erro } = await reservarJobs(admin);
         if (erro) return json({ error: erro }, 500);
-        if (!pendentes.length) return json({ processados: 0, agendadas });
+        if (!pendentes.length) return json({ processados: 0, agendadas, meta });
 
         let feitos = 0;
         let falhas = 0;
@@ -89,6 +99,28 @@ export const Route = createFileRoute('/api/public/cron/automation-dispatch')({
           let resultados: ResultadoDeAcao[] = [];
 
           try {
+            if (job.run_after) {
+              const { data: regra, error: erroDaRegra } = await admin
+                .from('automation_rules')
+                .select('is_active')
+                .eq('id', job.rule_id)
+                .eq('company_id', job.company_id)
+                .maybeSingle();
+              if (erroDaRegra) throw new Error(erroDaRegra.message);
+              if (!regra?.is_active) {
+                await admin
+                  .from('automation_jobs')
+                  .update({
+                    status: 'done',
+                    resultado: cancelarAdiadas(job.resultado ?? []),
+                    finished_at: new Date().toISOString(),
+                  })
+                  .eq('id', job.id);
+                feitos++;
+                continue;
+              }
+            }
+
             // Filtra pela empresa do JOB: a ação de uma regra de outra empresa
             // (inserida com `rule_id` alheio) nunca roda com o número desta.
             const { data: acoes } = await admin
@@ -117,18 +149,20 @@ export const Route = createFileRoute('/api/public/cron/automation-dispatch')({
             // Deixá-lo em 'pending' faria a tela dizer "na fila" para sempre,
             // porque a consulta do lote filtra por `attempts < MAX_TENTATIVAS`
             // e ele nunca mais seria escolhido.
-            const esgotou = job.attempts >= MAX_TENTATIVAS;
-            const status = !algumaFalhou ? 'done' : esgotou ? 'failed' : 'pending';
+            const plano = planejarJob(resultados, job.attempts, MAX_TENTATIVAS);
 
             await admin
               .from('automation_jobs')
               .update({
-                status,
+                status: plano.status,
+                // `run_after` só é escrito quando há adiamento: o histórico de que
+                // o job esperou é o que faz a regra ser conferida de novo.
+                ...(plano.run_after ? { run_after: plano.run_after, attempts: plano.attempts } : {}),
                 resultado: resultados,
                 last_error: algumaFalhou
                   ? resultados.filter((r) => r.status === 'falhou').map((r) => `${r.acao}: ${r.detalhe}`).join(' | ')
                   : null,
-                finished_at: status === 'pending' ? null : new Date().toISOString(),
+                finished_at: plano.status === 'pending' ? null : new Date().toISOString(),
               })
               .eq('id', job.id);
 
@@ -147,7 +181,7 @@ export const Route = createFileRoute('/api/public/cron/automation-dispatch')({
           }
         }
 
-        return json({ processados: pendentes.length, feitos, falhas, agendadas });
+        return json({ processados: pendentes.length, feitos, falhas, agendadas, meta });
       },
     },
   },

@@ -12,6 +12,8 @@
  *     Só o que a Meta marca como temporário volta para a fila.
  *  3. Política de envio (opt-out e horário) vale para mensagem a LEAD, igual ao
  *     caminho legado; alerta a número fixo da empresa não passa por ela.
+ *  4. Opt-out CANCELA; horário ADIA: a ação volta "adiada" com a hora em que a
+ *     janela abre, e o despachante a executa de novo a partir dali.
  */
 
 import { toWhatsAppNumber } from "../whatsapp/numero";
@@ -20,6 +22,7 @@ import {
   horaEmSaoPaulo,
   janelaDaEmpresa,
   numeroEmOptout,
+  proximaAbertura,
 } from "../whatsapp/politica";
 import { resolverCanal } from "../whatsapp/canal";
 import { enviarTemplateNaConversa, enviarTextoNaConversa } from "../whatsapp/cloud/envio";
@@ -35,8 +38,10 @@ export interface JobDeWhatsApp {
 
 export interface ResultadoSimples {
   acao: string;
-  status: "ok" | "pulada" | "falhou";
+  status: "ok" | "pulada" | "falhou" | "adiada";
   detalhe?: string;
+  /** Só em "adiada": a partir de quando executar de novo (ISO). */
+  ate?: string;
 }
 
 /** Troca `{{campo}}` pelo valor do payload. Campo ausente vira string vazia. */
@@ -107,12 +112,29 @@ export async function acaoEnviarWhatsApp(
   const numero = toWhatsAppNumber(destino);
 
   if (paraLead) {
+    const janela = await janelaDaEmpresa(admin, job.company_id);
     const decisao = decidirEnvio({
       numero,
       optedOut: numero ? await numeroEmOptout(admin, job.company_id, numero) : false,
       hora: horaEmSaoPaulo(),
-      janela: await janelaDaEmpresa(admin, job.company_id),
+      janela,
     });
+    if (!decisao.enviar && decisao.motivo === "fora_do_horario") {
+      const quando = proximaAbertura(janela);
+      const legivel = new Intl.DateTimeFormat("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(quando);
+      return {
+        acao: tipo,
+        status: "adiada",
+        ate: quando.toISOString(),
+        detalhe: `para ${legivel}: ${decisao.texto.toLowerCase()}`,
+      };
+    }
     if (!decisao.enviar) {
       // Registrado: é a tela que o cliente audita, e "por que não foi?" precisa
       // ter resposta lá.
