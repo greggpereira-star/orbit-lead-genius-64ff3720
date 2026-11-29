@@ -58,6 +58,7 @@ async function request<T>(
     method: init.method ?? "GET",
     headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
     body: init.body,
+    signal: init.signal,
   });
   const text = await res.text();
   const json = text ? JSON.parse(text) : {};
@@ -170,6 +171,14 @@ export async function listPageLeadForms(pageId: string, pageAccessToken: string)
     query: { access_token: pageAccessToken, fields: "id,name,status,questions", limit: "100" },
   });
   return res.data ?? [];
+}
+
+/** Um formulário pelo id. Com prazo curto: quem chama está no meio da entrada de um lead. */
+export async function getLeadForm(formId: string, pageAccessToken: string): Promise<MetaLeadForm> {
+  return request<MetaLeadForm>(`/${formId}`, {
+    query: { access_token: pageAccessToken, fields: "id,name,status" },
+    signal: AbortSignal.timeout(4000),
+  });
 }
 
 export interface MetaLead {

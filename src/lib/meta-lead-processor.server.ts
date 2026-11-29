@@ -6,7 +6,7 @@
  */
 import { createHmac } from "node:crypto";
 import { mesmaPessoa, padraoDeBuscaDoFim } from "../modules/crm/lib/identidadeDoLead";
-import { fetchLead, type MetaLead } from "./meta-graph.server";
+import { fetchLead, getLeadForm, type MetaLead } from "./meta-graph.server";
 import { dispatchLeadWhatsApp } from "./whatsapp-automation.server";
 import { resolveAdAttribution } from "./meta-attribution.server";
 import { resolveEntryStageId } from "./entry-stage.server";
@@ -169,6 +169,35 @@ export interface ProcessMetaLeadResult {
   error?: string;
 }
 
+/**
+ * Formulário criado na Meta depois da última sincronização: busca o nome e
+ * cadastra, senão todo lead dele entra como "Meta Lead Ad". É enriquecimento:
+ * qualquer falha devolve null e o lead entra igual.
+ */
+async function registrarFormularioNovo(
+  admin: Admin,
+  page: PageRow,
+  pageId: string,
+  formId: string,
+): Promise<string | null> {
+  try {
+    const form = await getLeadForm(formId, page.page_access_token);
+    const nome = form.name?.trim();
+    if (!nome) return null;
+    // Se outro lead cadastrou no mesmo instante, o índice único recusa e está tudo certo.
+    await admin.from("meta_lead_forms").insert({
+      company_id: page.company_id,
+      page_id: pageId,
+      form_id: formId,
+      form_name: nome,
+      status: form.status ?? null,
+    });
+    return nome;
+  } catch {
+    return null;
+  }
+}
+
 export async function processMetaLeadEvent(
   admin: Admin,
   input: ProcessMetaLeadInput,
@@ -221,6 +250,8 @@ export async function processMetaLeadEvent(
     if (form) {
       formName = form.form_name;
       fieldMapping = (form.field_mapping ?? {}) as Record<string, string>;
+    } else if (!formRes.error) {
+      formName = (await registrarFormularioNovo(admin, page, input.pageId, input.formId)) ?? formName;
     }
   }
 

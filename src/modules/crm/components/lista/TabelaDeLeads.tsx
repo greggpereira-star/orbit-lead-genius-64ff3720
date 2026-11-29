@@ -33,6 +33,9 @@ export interface PropsDaLista {
 
 const nomeNaTela = (l: LeadRow) => toTitleCase(getLeadDisplayName(l)) || getLeadDisplayName(l);
 
+/** "Meta Lead Ad" sobre "Meta Lead Ads" não informa nada: a segunda linha some. */
+const mesmoTexto = (a: string, b: string) => a.trim().toLowerCase().replace(/s$/, '') === b.trim().toLowerCase().replace(/s$/, '');
+
 /** Clique que terminou uma seleção de texto (copiar o telefone) não abre a ficha. */
 const selecionouTexto = () => typeof window !== 'undefined' && Boolean(window.getSelection()?.toString());
 
@@ -132,6 +135,7 @@ export function TabelaDeLeads(p: PropsDaLista) {
             {grupo.leads.map((lead) => {
               const origem = getLeadOrigin(lead);
               const cidade = getLeadCity(lead);
+              const canal = rotuloDoCanalDeOrigem(chaveDoCanal(lead));
               return (
                 <TableRow
                   key={lead.id}
@@ -153,7 +157,7 @@ export function TabelaDeLeads(p: PropsDaLista) {
                   {mostra('origem') && (
                     <TableCell className="max-w-[160px] @min-[1080px]:max-w-[233px]">
                       <div className="truncate text-[13px] font-medium" title={origem ?? undefined}>{origem ?? <span className="font-normal text-muted-foreground">Sem formulário</span>}</div>
-                      <div className="truncate text-xs text-muted-foreground">{rotuloDoCanalDeOrigem(chaveDoCanal(lead))}</div>
+                      {!(origem && mesmoTexto(origem, canal)) && <div className="truncate text-xs text-muted-foreground">{canal}</div>}
                     </TableCell>
                   )}
                   {mostra('cidade') && (
