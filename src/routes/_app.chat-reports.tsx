@@ -36,12 +36,12 @@ function ChatReportsPage() {
     <div className="p-6 space-y-6">
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1 max-md:hidden">
             <Link to="/inbox" className="hover:text-foreground inline-flex items-center gap-1">
               <ArrowLeft className="h-3 w-3" /> Chat ao vivo
             </Link>
           </div>
-          <h1 className="text-2xl font-semibold flex items-center gap-2">
+          <h1 className="titulo-da-tela text-2xl font-semibold flex items-center gap-2">
             <BarChart3 className="h-6 w-6" /> Relatórios do chat
           </h1>
           <p className="text-sm text-muted-foreground">Visão consolidada de conversas, mensagens e conversão em leads.</p>
@@ -68,7 +68,7 @@ function ChatReportsPage() {
               icon={<span className="text-[var(--aviso)]">★</span>}
               label="CSAT"
               value={data.avgRating != null ? `${data.avgRating.toFixed(1)}/5` : '—'}
-              sub={`${data.ratingCount} avaliação${data.ratingCount === 1 ? '' : 'ões'}`}
+              sub={`${data.ratingCount} ${data.ratingCount === 1 ? 'avaliação' : 'avaliações'}`}
             />
           </div>
 

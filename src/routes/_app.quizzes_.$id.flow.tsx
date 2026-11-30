@@ -191,15 +191,15 @@ function QuizFlowPage() {
 
   return createPortal(
     <div className="fixed inset-0 flex flex-col bg-background z-40">
-      <header className="h-14 border-b flex items-center gap-3 px-4 shrink-0">
-        <Button asChild variant="ghost" size="sm">
+      <header className="max-md:h-auto max-md:min-h-14 max-md:gap-2 max-md:px-2 max-md:pt-[env(safe-area-inset-top)] h-14 border-b flex items-center gap-3 px-4 shrink-0">
+        <Button asChild variant="ghost" size="sm" className="shrink-0 max-md:w-11 max-md:px-0">
           <Link to="/quizzes/$id/builder" params={{ id }}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Voltar ao Builder
+            <ArrowLeft className="h-4 w-4 mr-2 max-md:mr-0" />
+            <span className="max-md:sr-only">Voltar ao Builder</span>
           </Link>
         </Button>
-        <div className="border-l pl-3">
-          <h1 className="font-bold text-sm leading-none">{quiz?.name ?? "Quiz"}</h1>
+        <div className="min-w-0 flex-1 border-l pl-3">
+          <h1 className="truncate font-bold text-sm leading-tight">{quiz?.name ?? "Quiz"}</h1>
           <p className="text-xs text-muted-foreground mt-0.5">Fluxograma</p>
         </div>
         <div className="ml-auto">

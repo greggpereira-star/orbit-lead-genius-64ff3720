@@ -8,6 +8,9 @@ import {
   type TemaEfetivo,
 } from "./tema";
 
+/** O topo, o menu "Mais" e a casca usam este hook ao mesmo tempo: a escolha precisa chegar a todos. */
+const ESCOLHA_DE_TEMA = "leadflow:tema-escolhido";
+
 /**
  * Lê, aplica e guarda a preferência de tema.
  *
@@ -39,7 +42,12 @@ export function useTema(): {
        escreve a classe. Aqui só registramos o fato. */
     const aoMudar = (e: MediaQueryListEvent) => setSistemaEscuro(e.matches);
     mq.addEventListener("change", aoMudar);
-    return () => mq.removeEventListener("change", aoMudar);
+    const aoEscolher = (e: Event) => setPreferencia((e as CustomEvent<PreferenciaDeTema>).detail);
+    window.addEventListener(ESCOLHA_DE_TEMA, aoEscolher);
+    return () => {
+      mq.removeEventListener("change", aoMudar);
+      window.removeEventListener(ESCOLHA_DE_TEMA, aoEscolher);
+    };
   }, []);
 
   const efetivo = temaEfetivo(preferencia, sistemaEscuro);
@@ -50,6 +58,7 @@ export function useTema(): {
 
   const escolher = useCallback((p: PreferenciaDeTema) => {
     setPreferencia(p);
+    window.dispatchEvent(new CustomEvent(ESCOLHA_DE_TEMA, { detail: p }));
     try {
       localStorage.setItem(CHAVE_DO_TEMA, p);
     } catch {

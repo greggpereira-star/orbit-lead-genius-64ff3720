@@ -151,16 +151,18 @@ function TarefasPage() {
 
   const botao = (ativo: boolean) =>
     cn(
-      "rounded-lg px-3.5 py-2 text-sm font-medium transition-colors max-sm:min-h-11",
+      "whitespace-nowrap rounded-[10px] px-3.5 py-2 text-sm font-medium transition-colors max-sm:min-h-11 max-sm:flex-1 max-sm:px-1.5 max-sm:text-[13px]",
       ativo
         ? "bg-primary text-primary-foreground"
-        : "bg-muted text-muted-foreground hover:text-foreground",
+        : "text-muted-foreground hover:text-foreground",
     );
+  /* Dois controles segmentados: no celular dividem a largura e não quebram linha. */
+  const segmento = "flex gap-1 rounded-[13px] bg-muted p-1";
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+        <h1 className="titulo-da-tela flex items-center gap-2 text-2xl font-bold tracking-tight">
           <ListChecks className="h-6 w-6" /> Tarefas
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -169,20 +171,23 @@ function TarefasPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+        <div role="group" aria-label="De quem" className={segmento}>
         <button className={botao(quem === "minhas")} onClick={() => setQuem("minhas")}>
           Minhas
         </button>
         <button className={botao(quem === "todas")} onClick={() => setQuem("todas")}>
           Da equipe
         </button>
-        <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+        </div>
+        <div role="group" aria-label="Situação" className={segmento}>
         <button className={botao(estado === "abertas")} onClick={() => setEstado("abertas")}>
           Abertas ({totalAbertas})
         </button>
         <button className={botao(estado === "feitas")} onClick={() => setEstado("feitas")}>
           Feitas ({feitas.length})
         </button>
+        </div>
       </div>
 
       {dados.isLoading ? (

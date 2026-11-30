@@ -383,7 +383,7 @@ export function NovoTemplate({
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && onFechar()}>
-      <DialogContent className="flex h-[min(780px,92dvh)] max-w-[min(1120px,96vw)] flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex h-[min(780px,92dvh)] max-w-[min(1120px,96vw)] flex-col gap-0 overflow-hidden p-0 max-sm:overflow-hidden max-sm:p-0">
         <DialogHeader className="space-y-3 border-b px-4 pb-4 pt-5 sm:px-6 [@media(max-height:720px)]:space-y-2 [@media(max-height:720px)]:pb-3 [@media(max-height:720px)]:pt-4">
           <div className="space-y-1 pr-8">
             <DialogTitle>{rascunhoId ? "Continuar template" : "Novo template"}</DialogTitle>

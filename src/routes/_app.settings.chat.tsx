@@ -46,7 +46,7 @@ function ChatTeamSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold">Chat: setores e atendentes</h2>
+        <h2 className="titulo-da-tela text-xl font-semibold">Chat: setores e atendentes</h2>
         <p className="text-sm text-muted-foreground">
           Organize sua operação de chat ao vivo em setores e defina quem pode atender.
         </p>

@@ -21,12 +21,15 @@ describe("telas no celular", () => {
   const ler = (a: string) => readFileSync(a, "utf8");
   it("a busca do topo encolhe, para o menu da conta não sair da tela", () => {
     const topo = ler("src/design-system/components/Topbar.tsx");
-    expect(topo).toContain("flex-1 min-w-0 max-w-md");
+    expect(topo).toContain("min-w-0 max-w-md flex-1");
     for (const morto of ["Billing", "My Account", "Logout"]) expect(topo).not.toContain(morto);
   });
   it("configurações têm lista no celular e nomes em português", () => {
     const rota = ler("src/routes/_app.settings.tsx");
-    expect(rota).toContain('aria-label="Seção das configurações"');
+    // No celular a raiz é uma lista agrupada, com todas as seções.
+    expect(rota).toContain('aria-label="Lista das configurações"');
+    const grupos = rota.slice(rota.indexOf("const GRUPOS_DA_LISTA"), rota.indexOf("function ListaDeSecoes"));
+    for (const [, to] of rota.matchAll(/\{ title: "[^"]+", icon: \w+, to: "([^"]+)" \}/g)) expect(grupos).toContain(`"${to}"`);
     expect(rota).not.toMatch(/title: "(Profile|Company|Integrations|Security|Notifications)"/);
   });
   it("os formulários da Meta deixam de ser tabela abaixo de md", () => {
@@ -48,5 +51,33 @@ describe("telas no celular", () => {
     expect(rota).toContain("window.matchMedia('(min-width: 1024px)').matches");
     expect(rota).toContain("Não foi possível carregar as conversas");
     expect(rota).toContain('aria-label="Voltar para a lista de conversas"');
+  });
+});
+
+describe("casca de aplicativo no celular", () => {
+  const ler = (a: string) => readFileSync(a, "utf8");
+  it("barra de abas no rodapé, sem botão de menu lateral no topo", () => {
+    const casca = ler("src/components/layout/AppLayout.tsx");
+    expect(casca).toContain("<BarraDeAbas naoLidas={unreadCount} />");
+    expect(casca.match(/useInboxNotifications\(/g)).toHaveLength(1);
+    expect(ler("src/design-system/components/AppSidebar.tsx")).not.toContain("useInboxNotifications");
+    expect(ler("src/design-system/components/Topbar.tsx")).not.toContain("Abrir menu");
+  });
+  it("o menu Mais respeita telas só de administrador e leva a Configurações", () => {
+    const barra = ler("src/design-system/components/BarraDeAbas.tsx");
+    expect(barra).toContain("!i.soAdmin || administra");
+    expect(barra).toContain("to: '/settings'");
+    expect(barra).toContain("env(safe-area-inset-bottom)");
+  });
+  it("diálogo próprio de rolagem mantém margem e rolagem no celular", () => {
+    for (const a of ["src/components/ui/command.tsx", "src/modules/crm/components/LeadDetailDialog.tsx", "src/modules/crm/components/StageManagerDialog.tsx", "src/modules/atendimento/components/NovoTemplate.tsx"]) {
+      expect(ler(a)).toContain("max-sm:overflow-hidden max-sm:p-0");
+    }
+  });
+  it("as regras de toque e letra não alcançam o quiz público", () => {
+    const css = ler("src/styles.css");
+    const bloco = css.slice(css.indexOf("Celular com cara de aplicativo"));
+    expect(bloco).toContain("html:has(.casca-do-app)");
+    expect(bloco).not.toMatch(/^\s*(input|button|h1|main)\s*[,{]/m);
   });
 });

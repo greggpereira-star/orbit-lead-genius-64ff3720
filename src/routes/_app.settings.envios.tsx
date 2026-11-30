@@ -133,7 +133,7 @@ function HistoricoDeEnvios() {
   if (!ehAdmin) {
     return (
       <div className="space-y-2">
-        <h2 className="text-xl font-semibold">Histórico de envios</h2>
+        <h2 className="titulo-da-tela text-xl font-semibold">Histórico de envios</h2>
         <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           Só dono e administradores veem o histórico de envios à Meta e ao Google.
         </p>
@@ -155,7 +155,7 @@ function HistoricoDeEnvios() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
+          <h2 className="titulo-da-tela flex items-center gap-2 text-xl font-semibold">
             <Send className="h-5 w-5" /> Histórico de envios
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -177,7 +177,7 @@ function HistoricoDeEnvios() {
             role="tab"
             aria-selected={filtro === a.id}
             onClick={() => setFiltro(a.id)}
-            className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+            className={`rounded-full border px-3 py-1 text-sm transition-colors max-md:min-h-11 ${
               filtro === a.id ? "border-primary bg-primary/10 font-medium" : "text-muted-foreground hover:bg-muted"
             }`}
           >

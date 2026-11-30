@@ -146,7 +146,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
         {/* Antes de QUALQUER coisa: aplica o tema guardado na primeira pintura.
             Depois do React, a página nasceria clara e viraria escura na

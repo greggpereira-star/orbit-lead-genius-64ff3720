@@ -140,7 +140,7 @@ function EquipePage() {
   if (!souAdmin)
     return (
       <div className="space-y-2">
-        <h2 className="flex items-center gap-2 text-xl font-semibold">
+        <h2 className="titulo-da-tela flex items-center gap-2 text-xl font-semibold">
           <Users className="h-5 w-5" /> Equipe
         </h2>
         <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
@@ -153,7 +153,7 @@ function EquipePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-semibold">
+          <h2 className="titulo-da-tela flex items-center gap-2 text-xl font-semibold">
             <Users className="h-5 w-5" /> Equipe
           </h2>
           <p className="text-sm text-muted-foreground">

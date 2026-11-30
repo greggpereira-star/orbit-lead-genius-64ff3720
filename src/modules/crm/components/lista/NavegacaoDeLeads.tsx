@@ -70,7 +70,7 @@ export function NavegacaoDeLeads({
       </nav>
 
       <div className="flex flex-wrap gap-2">
-        <div className="relative min-w-[233px] flex-[1.618_1_0%]">
+        <div className="relative min-w-[233px] flex-[1.618_1_0%] max-sm:basis-full">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={busca}
@@ -82,6 +82,8 @@ export function NavegacaoDeLeads({
             className="h-11 bg-card pl-10 md:h-10"
           />
         </div>
+        {/* No celular os filtros correm de lado numa linha só, com o nome inteiro. */}
+        <div className="contents max-sm:-mx-[13px] max-sm:flex max-sm:w-[calc(100%+26px)] max-sm:gap-2 max-sm:overflow-x-auto max-sm:px-[13px]">
         {filtros.map((f) => {
           const ativo = f.valor !== 'all';
           const escolhida = f.opcoes.find((o) => o.valor === f.valor)?.rotulo;
@@ -89,7 +91,7 @@ export function NavegacaoDeLeads({
             <Select key={f.campo} value={f.valor} onValueChange={f.aoMudar}>
               <SelectTrigger
                 aria-label={f.campo}
-                className={cn('h-11 min-w-[104px] flex-[0.618_1_0%] gap-2 bg-card sm:min-w-[144px] md:h-10', ativo && 'border-[var(--selecao-borda)] bg-[var(--selecao-suave)]')}
+                className={cn('h-11 min-w-[104px] flex-[0.618_1_0%] gap-2 bg-card max-sm:w-auto max-sm:flex-none sm:min-w-[144px] md:h-10', ativo && 'border-[var(--selecao-borda)] bg-[var(--selecao-suave)]')}
               >
                 {/* Nome do campo quando nada está filtrado; o valor quando está. */}
                 <SelectValue><span className="truncate">{ativo ? (escolhida ?? f.campo) : f.campo}</span></SelectValue>
@@ -105,6 +107,7 @@ export function NavegacaoDeLeads({
             </Select>
           );
         })}
+        </div>
         {acoes}
       </div>
 

@@ -215,7 +215,7 @@ function SaudeDoSistema() {
 
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Saúde do sistema</h1>
+          <h1 className="titulo-da-tela text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Saúde do sistema</h1>
           <p className="text-muted-foreground text-sm font-medium">Envios ao CV.CRM, registros do sistema e dados desta sessão.</p>
         </div>
         <div className="flex gap-2">

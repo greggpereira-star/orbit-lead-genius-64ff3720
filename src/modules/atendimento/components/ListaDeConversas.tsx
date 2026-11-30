@@ -98,7 +98,7 @@ export function ListaDeConversas(props: {
         {/* Nada rola escondido: as quatro visões do dia a dia dividem a largura, e as outras
             três ficam logo abaixo. Antes era uma fila rolável sem barra e "Menções" saía cortada. */}
         <div className="space-y-1.5" role="tablist" aria-label="Filtrar conversas">
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-4 gap-1 max-[359px]:grid-cols-2">
             {FILTROS_PRINCIPAIS.map((f) => (
               <button
                 key={f}

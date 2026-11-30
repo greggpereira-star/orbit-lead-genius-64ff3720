@@ -55,12 +55,12 @@ import { Plus } from 'lucide-react';
      <div className="space-y-6">
       {view === 'list' && (
         <>
-          <div className="flex justify-between items-end">
+          <div className="flex flex-wrap justify-between items-end gap-[13px]">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">Formulários e Captação</h1>
+              <h1 className="titulo-da-tela text-2xl font-bold tracking-tight text-foreground">Formulários e Captação</h1>
               <p className="text-muted-foreground text-sm">Crie e gerencie os formulários que captam seus leads.</p>
             </div>
-            <Button onClick={handleCreate} className="flex items-center gap-2 shadow-lg shadow-primary/20">
+            <Button onClick={handleCreate} className="flex items-center gap-2 shadow-lg shadow-primary/20 max-sm:w-full">
               <Plus className="h-4 w-4" />
               Criar formulário
             </Button>

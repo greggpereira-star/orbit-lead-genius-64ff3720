@@ -58,7 +58,7 @@ function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard Executivo</h1>
+          <h1 className="titulo-da-tela text-2xl font-bold tracking-tight">Dashboard Executivo</h1>
           <p className="text-sm text-muted-foreground">
             Visão consolidada de leads, quiz e integrações — últimos {days} dias.
           </p>
@@ -85,7 +85,7 @@ function DashboardPage() {
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-[13px] lg:grid-cols-4 lg:gap-4 [&>*]:min-w-0">
         <KpiCard
           title="Leads no período"
           value={isLoading ? null : data?.leadsThisPeriod ?? 0}
@@ -349,7 +349,7 @@ function KpiCard({ title, value, delta, hint }: KpiCardProps) {
       {/* O ícone sai do cabeçalho e some: ele repetia o que o rótulo já diz, e
           com um por cartão viravam cinco manchas de cor disputando com os
           próprios números. A cor fica na variação, que é onde carrega estado. */}
-      <CardContent className="p-5">
+      <CardContent className="p-5 max-md:p-[13px]">
         <NumeroHeroi
           rotulo={title}
           valor={value === null ? <Skeleton className="h-8 w-20" /> : value}

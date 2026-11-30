@@ -491,3 +491,48 @@
 }
 .landing-faixa { animation: landing-faixa 38s linear infinite; }
 .landing-faixa:hover { animation-play-state: paused; }
+
+/* ============================================================================
+   Celular com cara de aplicativo.
+   Escala em razão áurea (passo √φ = 1,272): 11 · 14 · 18 · 23 px.
+   Respiros em Fibonacci: 8 · 13 · 21 · 34 px.
+   Tudo preso a `.casca-do-app`: o quiz e o formulário públicos não mudam.
+   ========================================================================== */
+@media (max-width: 767px) {
+  .casca-do-app main { padding: 13px 13px 21px; overscroll-behavior-y: contain; }
+
+  /* O nome da tela já está no topo; o título repetido fica só para o leitor de tela. */
+  .casca-do-app .titulo-da-tela {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  /* Só os títulos grandes descem um degrau: rótulo pequeno em <h2> continua pequeno. */
+  .casca-do-app main h1:is(.text-2xl, .text-3xl) { font-size: 23px; line-height: 29px; overflow-wrap: anywhere; }
+  .casca-do-app main h2:is(.text-xl, .text-2xl, .text-3xl) { font-size: 18px; line-height: 23px; }
+
+  /* Piso de leitura: nada abaixo de 11px. */
+  .casca-do-app :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[10\.5px\]),
+  [role="dialog"] :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[10\.5px\]) {
+    font-size: 11px;
+  }
+
+  /* Campo com menos de 16px faz o iPhone dar zoom na tela ao tocar. */
+  html:has(.casca-do-app) :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+    select, textarea
+  ) { font-size: 16px; }
+}
+
+/* Com o teclado aberto, a barra de abas sai da frente e devolve a altura à conversa e ao campo. */
+@media (max-width: 767px) and (pointer: coarse) {
+  .casca-do-app:has(main :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]),
+    textarea, [contenteditable="true"]
+  ):focus) .barra-de-abas { display: none; }
+}
+
+.casca-do-app { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+.casca-do-app :is(a, button, [role="button"], [role="tab"]) { touch-action: manipulation; }
+
+/* O campo da busca já é a caixa inteira: o contorno global desenhava uma segunda caixa dentro dela. */
+[cmdk-input]:focus-visible { outline: none; }

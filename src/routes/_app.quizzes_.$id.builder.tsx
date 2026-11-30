@@ -1544,7 +1544,7 @@ function QuizBuilderPage() {
          * DESIGN.md: "o acento marca a coisa mais importante da tela e some no
          * resto".
          */}
-        <header className="h-14 border-b flex items-center gap-2 px-2 sm:px-4 shrink-0">
+        <header className="h-14 border-b flex items-center gap-2 px-2 sm:px-4 shrink-0 max-md:h-auto max-md:min-h-14 max-md:pt-[env(safe-area-inset-top)]">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <Button asChild variant="ghost" size="sm" className="shrink-0 px-2">
               <Link to="/quizzes" aria-label="Voltar para a lista de quizzes">
@@ -1552,7 +1552,8 @@ function QuizBuilderPage() {
               </Link>
             </Button>
             <div className="min-w-0 border-l pl-2 sm:pl-3">
-              <h1 className="truncate text-sm font-bold leading-none">{quiz?.name ?? "Quiz"}</h1>
+              {/* Em 390px sobravam duas letras do nome ao lado dos botões. */}
+              <h1 className="truncate text-sm font-bold leading-none max-sm:sr-only">{quiz?.name ?? "Quiz"}</h1>
               {/* O subtítulo era a palavra "Builder" — informação que a pessoa
                   já tem, ocupando a linha onde cabe o que ela não tem. */}
               <p className="mt-0.5 truncate text-[11px] leading-none text-muted-foreground">

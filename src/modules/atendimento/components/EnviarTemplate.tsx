@@ -228,7 +228,7 @@ export function EnviarTemplate(props: {
             )}
 
             {/* Fixo no rodapé do cartão: o botão não some quando a prévia é longa. */}
-            <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 rounded-b-2xl border-t bg-card px-4 py-3">
+            <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 max-[359px]:flex-col max-[359px]:items-stretch max-[359px]:gap-2 rounded-b-2xl border-t bg-card px-4 py-3">
               <p className="min-w-0 text-xs text-muted-foreground" aria-live="polite">
                 {!t
                   ? "Escolha um template para ver a mensagem."

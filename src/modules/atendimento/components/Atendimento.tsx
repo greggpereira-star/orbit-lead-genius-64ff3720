@@ -360,7 +360,7 @@ export function Atendimento({
     <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
       <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold">
         <WhatsAppIcon className="h-4 w-4 shrink-0 text-emerald-600" />
-        <span className="truncate">WhatsApp</span>
+        <span className="truncate max-md:sr-only">WhatsApp</span>
         {naoLidas > 0 && (
           <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-medium tabular-nums text-primary-foreground">
             {naoLidas} não lida{naoLidas === 1 ? "" : "s"}
@@ -395,8 +395,11 @@ export function Atendimento({
       data-largura-total
       className={cn(
         // Sangra até a borda do conteúdo e pinta o fundo sobre o qual os painéis flutuam.
-        "-m-4 flex min-h-0 flex-col bg-muted/40 md:-m-6",
+        "-mx-[13px] -mb-[21px] -mt-[13px] flex min-h-0 flex-col bg-muted/40 md:-m-6",
+        // No celular a altura é a que sobra entre o topo e a barra de abas: conta fixa
+        // empurrava o campo de resposta para fora da tela.
         telaCheia ? "h-dvh" : "h-[calc(100dvh-4rem)]",
+        "max-md:h-auto max-md:flex-1",
       )}
     >
       {conversas.error && (

@@ -110,13 +110,13 @@ function BibliotecaDeMidia() {
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Button asChild variant="ghost" size="sm" className="px-2">
+        <Button asChild variant="ghost" size="sm" className="px-2 max-md:hidden">
           <Link to="/quizzes" aria-label="Voltar para os quizzes">
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight">Biblioteca de mídia</h1>
+          <h1 className="titulo-da-tela text-xl font-bold tracking-tight">Biblioteca de mídia</h1>
           <p className="text-sm text-muted-foreground">
             {arquivos.length} arquivo(s) · {formatarTamanho(totalBytes)} · tudo que os seus quizzes
             enviaram

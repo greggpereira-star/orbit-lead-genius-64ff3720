@@ -1,5 +1,5 @@
-import { Outlet, createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Outlet, createFileRoute, Link, useRouterState } from "@tanstack/react-router";
+import { cn } from "@/lib/utils";
 import { secaoDoEndereco } from "@/modules/company/lib/secaoDeConfiguracoes";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -23,6 +23,8 @@ import {
   ShieldCheck,
   UserPlus,
   KeyRound,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_app/settings")({
@@ -53,35 +55,72 @@ const settingsNav = [
   { title: "Notificações", icon: Bell, to: "/settings/notifications" },
 ];
 
-function ConfiguraçõesLayout() {
-  const navigate = useNavigate();
-  const caminho = useRouterState({ select: (e) => e.location.pathname });
-  const atual = secaoDoEndereco(settingsNav.map((i) => i.to), caminho);
+/* Celular e tablet: as 21 seções agrupadas por assunto, numa lista de aplicativo. */
+const GRUPOS_DA_LISTA: { titulo: string; secoes: string[] }[] = [
+  { titulo: "Sua conta", secoes: ["/settings/", "/settings/notifications", "/settings/security"] },
+  {
+    titulo: "Empresa e equipe",
+    secoes: ["/settings/company", "/settings/equipe", "/settings/permissoes", "/settings/visibilidade", "/settings/horarios", "/settings/routing"],
+  },
+  {
+    titulo: "Atendimento",
+    secoes: ["/settings/conexoes", "/settings/whatsapp", "/settings/chat", "/settings/quick-replies", "/settings/widgets", "/settings/install"],
+  },
+  {
+    titulo: "Dados e integrações",
+    secoes: ["/settings/integrations", "/settings/campos", "/settings/automations", "/settings/envios", "/settings/desenvolvedores", "/settings/plano"],
+  },
+];
+
+function ListaDeSecoes() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Configurações</h1>
-        <p className="text-muted-foreground text-sm">Sua conta e as preferências da plataforma.</p>
+    <nav aria-label="Lista das configurações" className="space-y-[21px] lg:hidden">
+      {GRUPOS_DA_LISTA.map((grupo) => (
+        <section key={grupo.titulo}>
+          <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{grupo.titulo}</h2>
+          <ul className="divide-y overflow-hidden rounded-[16px] border bg-card">
+            {grupo.secoes.map((to) => {
+              const item = settingsNav.find((i) => i.to === to)!;
+              const perfil = to === "/settings/";
+              return (
+                <li key={to}>
+                  <Link
+                    to={(perfil ? "/settings" : to) as any}
+                    hash={perfil ? "perfil" : undefined}
+                    className="flex min-h-[55px] items-center gap-[13px] px-[13px] py-2 text-sm font-medium active:bg-muted"
+                  >
+                    <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--superficie-tonal)] text-muted-foreground">
+                      <item.icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0 flex-1">{item.title}</span>
+                    <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </nav>
+  );
+}
+
+function ConfiguraçõesLayout() {
+  const { caminho, hash } = useRouterState({ select: (e) => ({ caminho: e.location.pathname, hash: e.location.hash }) });
+  const atual = secaoDoEndereco(settingsNav.map((i) => i.to), caminho);
+  const raiz = atual === "/settings/";
+  // Abaixo de lg a raiz é a lista; o perfil abre em #perfil.
+  const naLista = raiz && hash !== "perfil";
+  return (
+    <div className="space-y-6 max-md:space-y-[13px]">
+      <div className="max-md:contents">
+        <h1 className="titulo-da-tela text-2xl font-bold tracking-tight">Configurações</h1>
+        <p className="hidden text-sm text-muted-foreground md:block">Sua conta e as preferências da plataforma.</p>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-8">
-        <aside className="w-full lg:w-64 shrink-0">
-          {/* No celular eram 21 seções numa faixa de 2.600px: virou uma lista. */}
-          <div className="lg:hidden">
-            <Select value={atual} onValueChange={(to) => void navigate({ to: to as any })}>
-              <SelectTrigger aria-label="Seção das configurações" className="h-11 w-full bg-card">
-                <SelectValue placeholder="Escolha a seção" />
-              </SelectTrigger>
-              <SelectContent className="max-h-[60dvh]">
-                {settingsNav.map((item) => (
-                  <SelectItem key={item.to} value={item.to} className="min-h-11">
-                    {item.title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <nav aria-label="Seções das configurações" className="hidden lg:flex lg:flex-col gap-1">
+        <aside className="hidden w-64 shrink-0 lg:block">
+          <nav aria-label="Seções das configurações" className="flex flex-col gap-1">
             {settingsNav.map((item) => (
               <Link
                 key={item.title}
@@ -98,7 +137,13 @@ function ConfiguraçõesLayout() {
           </nav>
         </aside>
 
-        <div className="min-w-0 flex-1 max-w-4xl">
+        {naLista && <ListaDeSecoes />}
+
+        <div className={cn("min-w-0 flex-1 max-w-4xl", naLista && "hidden lg:block")}>
+          {/* No celular o "voltar" fica no topo; no tablet, aqui. */}
+          <Link to="/settings" className="mb-3 hidden items-center gap-1 text-sm font-medium text-muted-foreground md:inline-flex lg:hidden">
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Configurações
+          </Link>
           <Outlet />
         </div>
       </div>

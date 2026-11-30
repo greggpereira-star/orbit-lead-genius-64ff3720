@@ -96,7 +96,7 @@ function CamposPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="flex items-center gap-2 text-xl font-semibold">
+        <h2 className="titulo-da-tela flex items-center gap-2 text-xl font-semibold">
           <SlidersHorizontal className="h-5 w-5" /> Campos personalizados
         </h2>
         <p className="text-sm text-muted-foreground">

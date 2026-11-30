@@ -59,9 +59,11 @@ describe("menu recolhido: botão, borda e cabeçalho", () => {
   it("a alça não aparece no celular (lá o menu é uma gaveta)", () => {
     expect(fonte).toContain("{!isMobile && <AlcaDoMenu");
   });
-  it("no celular a barra superior tem o botão que abre a gaveta (antes nada a abria)", () => {
-    expect(topbar).toContain("isMobile && (");
-    expect(topbar).toContain('aria-label="Abrir menu"');
-    expect(topbar).toContain("onClick={toggleSidebar}");
+  it("no celular a navegação é a barra de abas; todo destino do menu continua alcançável", () => {
+    const barra = readFileSync("src/design-system/components/BarraDeAbas.tsx", "utf8");
+    expect(topbar).not.toContain("toggleSidebar");
+    // "Mais" é montado a partir do mesmo menu, tirando só o que já é aba.
+    expect(barra).toContain("menuGroups.flatMap(");
+    expect(barra).toContain("!jaNasAbas.has(i.to)");
   });
 });

@@ -76,7 +76,7 @@ export function PainelDeAutomacao() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">Automação</h1>
+          <h1 className="titulo-da-tela text-2xl font-semibold tracking-[-0.02em] text-foreground">Automação</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             O gatilho enfileira no banco e o servidor executa — vale para lead de qualquer origem.
           </p>

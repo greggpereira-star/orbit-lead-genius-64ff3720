@@ -49,7 +49,6 @@ import {
 import { WhatsAppIcon } from './WhatsAppIcon';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useInboxNotifications } from '@/modules/chat/hooks/useInboxNotifications';
 
 interface MenuItem {
   title: string;
@@ -67,7 +66,7 @@ interface MenuItem {
    está. Pior: a regra era `active ? '' : accent`, ou seja, o item INATIVO
    recebia cor e o ativo não, deixando "onde estou" mais fraco que o ruído
    em volta. O estado ativo já é marcado em ui/sidebar.tsx:504. */
-const menuGroups: { label: string; accent: string; items: MenuItem[] }[] = [
+export const menuGroups: { label: string; accent: string; items: MenuItem[] }[] = [
   {
     label: 'Principal',
     accent: '',
@@ -157,10 +156,9 @@ function isActivePath(pathname: string, to: string): boolean {
   return pathname === to || pathname.startsWith(to + '/');
 }
 
-export function AppSidebar() {
+export function AppSidebar({ naoLidas: unreadCount = 0 }: { naoLidas?: number }) {
   const { company, user, logout, membership } = useAuth();
   const administra = membership?.role === 'owner' || membership?.role === 'admin';
-  const { unreadCount } = useInboxNotifications(company?.id);
   const location = useLocation();
   const { state, toggleSidebar, isMobile } = useSidebar();
   const recolhido = state === 'collapsed';

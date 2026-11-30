@@ -504,7 +504,7 @@ function MetaIntegrationsPage() {
         className="flex flex-wrap items-end justify-between gap-4"
       >
         <div className="space-y-1.5">
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="titulo-da-tela text-2xl md:text-3xl font-bold tracking-tight text-foreground">
             Meta Lead Ads
           </h1>
           <p className="text-muted-foreground text-sm md:text-base">

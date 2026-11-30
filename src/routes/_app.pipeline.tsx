@@ -67,7 +67,7 @@ function PipelinePage() {
     <div data-largura-total className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Pipeline</h1>
+          <h1 className="titulo-da-tela text-2xl font-bold tracking-tight">Pipeline</h1>
           <p className="text-sm text-muted-foreground">
             {selecting
               ? 'Clique nos cards que você quer excluir.'

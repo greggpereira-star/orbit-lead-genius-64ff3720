@@ -64,7 +64,7 @@ function InstallGuide() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold">Instalação guiada</h2>
+        <h2 className="titulo-da-tela text-xl font-semibold">Instalação guiada</h2>
         <p className="text-muted-foreground text-sm">
           Siga os 3 passos abaixo para colocar o chat ao vivo no seu site em menos de 2 minutos.
         </p>
@@ -83,7 +83,7 @@ function InstallGuide() {
             <pre className="bg-muted text-foreground text-xs p-4 rounded-lg overflow-x-auto border">
               <code>{snippet}</code>
             </pre>
-            <Button size="sm" variant="secondary" className="absolute top-2 right-2 gap-1" onClick={copy}>
+            <Button size="sm" variant="secondary" className="absolute top-2 right-2 gap-1 max-sm:static max-sm:mt-2 max-sm:w-full" onClick={copy}>
               {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               {copied ? 'Copiado' : 'Copiar'}
             </Button>

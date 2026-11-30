@@ -70,7 +70,7 @@ export function BoardColumn({
   children: ReactNode;
 }) {
   return (
-    <section className="flex min-h-0 w-80 shrink-0 flex-col">
+    <section className="flex min-h-0 w-80 shrink-0 flex-col max-md:w-[84vw] max-md:snap-start">
       {/* A cor da etapa vive numa barra fina no topo, não no fundo da coluna:
           seis fundos coloridos competiriam com os cards, que são o conteúdo. */}
       <div className="h-1 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
@@ -548,7 +548,7 @@ export function KanbanBoard({
         <SetaDoTrilho lado="direita" visivel={podeDireita} aoClicar={() => deslizar(1)} />
         <div
           ref={trilho}
-          className="scrollbar-slim flex h-full min-h-0 gap-4 overflow-x-auto overflow-y-hidden pb-2"
+          className="scrollbar-slim flex h-full min-h-0 gap-4 overflow-x-auto overflow-y-hidden pb-2 max-md:snap-x max-md:gap-[13px]"
         >
           {leadingColumn}
           {columns.map((column) => (
@@ -673,7 +673,7 @@ export function KanbanBoard({
                                     <button
                                       type="button"
                                       onClick={() => setDetailLead(lead)}
-                                      className="block w-full truncate text-left text-sm font-semibold tracking-tight hover:text-primary focus-visible:underline focus-visible:outline-none"
+                                      className="block w-full truncate text-left max-md:py-[7px] text-sm font-semibold tracking-tight hover:text-primary focus-visible:underline focus-visible:outline-none"
                                     >
                                       {name}
                                     </button>

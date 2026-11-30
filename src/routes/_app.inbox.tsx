@@ -62,7 +62,7 @@ function InboxPage() {
       {/* Com uma conversa aberta no celular o cabeçalho sai: a tela é da conversa. */}
       <header className={cn('flex flex-wrap items-center justify-between gap-3 border-b pb-3', active && 'max-lg:hidden')}>
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold flex items-center gap-2">
+          <h1 className="titulo-da-tela text-2xl font-semibold flex items-center gap-2">
             <MessageCircle className="h-6 w-6 shrink-0" /> Chat ao vivo
           </h1>
           <p className="hidden text-sm text-muted-foreground sm:block">Atenda visitantes do site em tempo real, capture leads e acompanhe toda a jornada de origem.</p>

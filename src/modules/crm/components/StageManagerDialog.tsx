@@ -180,7 +180,7 @@ export function StageManagerDialog({ companyId, open, onOpenChange }: Props) {
         {/* Mais largo que o max-w-6xl anterior: com o painel lateral de 17rem
             dentro, 72rem deixavam 9,5rem para o seletor — e o rótulo mais
             longo precisa de 15. */}
-        <DialogContent className="flex max-h-[92dvh] max-w-[84rem] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent className="flex max-h-[92dvh] max-w-[84rem] flex-col gap-0 overflow-hidden p-0 max-sm:overflow-hidden max-sm:p-0">
           <DialogHeader className="shrink-0 border-b px-5 py-4 text-left sm:px-8 sm:py-6">
             <div className="flex items-start gap-3">
               {/* O ícone não é enfeite: ele é o mesmo funil do Kanban, e dá
@@ -249,7 +249,8 @@ export function StageManagerDialog({ companyId, open, onOpenChange }: Props) {
                             snap.isDragging ? 'shadow-lg ring-2 ring-primary/30' : ''
                           }`}
                         >
-                          <div className="flex items-center gap-2">
+                          {/* No celular são duas linhas: numa só o nome da etapa ficava com 26px. */}
+                          <div className="flex items-center gap-2 max-sm:flex-wrap">
                           <span
                             {...dp.dragHandleProps}
                             aria-label={`Reordenar ${stage.name}`}
@@ -284,7 +285,7 @@ export function StageManagerDialog({ companyId, open, onOpenChange }: Props) {
                                 updateMutation.mutate({ id: stage.id, patch: { name } });
                               }
                             }}
-                            className="h-8 flex-1 text-sm"
+                            className="h-8 flex-1 text-sm max-sm:min-w-[calc(100%-56px)]"
                             aria-label={`Nome da etapa ${stage.name}`}
                           />
 
@@ -294,7 +295,7 @@ export function StageManagerDialog({ companyId, open, onOpenChange }: Props) {
                               updateMutation.mutate({ id: stage.id, patch: { kind: kind as StageKind } })
                             }
                           >
-                            <SelectTrigger className="h-8 w-[140px] text-xs">
+                            <SelectTrigger className="h-8 w-[140px] text-xs max-sm:w-auto max-sm:flex-1">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>

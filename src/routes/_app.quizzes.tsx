@@ -16,7 +16,7 @@ function QuizzesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Alt Quiz</h1>
+          <h1 className="titulo-da-tela text-xl sm:text-2xl font-bold tracking-tight text-foreground">Alt Quiz</h1>
           <p className="text-muted-foreground text-sm mt-1">
             Construa quizzes interativos de alta conversão — captação, qualificação e segmentação com experiência premium.
           </p>

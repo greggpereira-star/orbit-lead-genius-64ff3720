@@ -11,12 +11,24 @@ import { Button } from '@/components/ui/button';
 import { RefreshCcw, LogOut, ShieldAlert, Loader2 } from 'lucide-react';
 import { logger } from '@/core/observability/logger';
 import { somenteLeitura } from '@/modules/permissoes/permissoes';
+import { useInboxNotifications } from '@/modules/chat/hooks/useInboxNotifications';
+import { BarraDeAbas } from '@/design-system/components/BarraDeAbas';
+import { cn } from '@/lib/utils';
+import { useTema } from '@/core/theme/useTema';
 
 export function AppLayout() {
    const { state, company, membership, logout, refreshContext, error, traceId } = useAuth();
   const router = useRouter();
   const telaCheia = useTelaCheia();
   const [retryCount, setRetryCount] = useState(0);
+  // Uma assinatura só: o menu lateral e a barra de abas mostram o mesmo número.
+  const { unreadCount } = useInboxNotifications(company?.id);
+  const { efetivo: tema } = useTema();
+
+  // A barra do aparelho acompanha a cor do topo, inclusive no tema escuro.
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'escuro' ? '#111827' : '#f8fafc');
+  }, [tema, state]);
 
    const needsLogin = state === 'UNAUTHENTICATED';
    const needsVerify = state === 'EMAIL_SENT' || state === 'WAITING_EMAIL_CONFIRMATION';
@@ -126,7 +138,7 @@ export function AppLayout() {
 
    return (
      <SidebarProvider>
-       {!telaCheia && <AppSidebar />}
+       {!telaCheia && <AppSidebar naoLidas={unreadCount} />}
         {/* O shell é dono da altura da janela, e quem rola é o <main>.
             Antes era `min-h-screen` com o <main> crescendo livre, e cada página
             que quisesse ocupar a tela inteira precisava adivinhar quanto
@@ -134,7 +146,13 @@ export function AppLayout() {
             então o documento ficava mais alto que a janela pela altura exata
             dele — era a segunda barra de rolagem. Com a altura presa aqui,
             `h-full` numa página passa a significar o que parece significar. */}
-        <SidebarInset className="relative z-0 flex h-dvh flex-col overflow-hidden pointer-events-auto">
+        <SidebarInset
+          className={cn(
+            'casca-do-app relative z-0 flex h-dvh flex-col overflow-hidden pointer-events-auto',
+            // Sem a barra do topo, quem protege o recorte da câmera é a casca.
+            telaCheia && 'max-md:pt-[env(safe-area-inset-top)]',
+          )}
+        >
           {!telaCheia && <Topbar />}
           {somenteLeitura(membership?.role) && (
             <div
@@ -154,6 +172,7 @@ export function AppLayout() {
               <Outlet />
             </div>
           </main>
+          {!telaCheia && <BarraDeAbas naoLidas={unreadCount} />}
         </SidebarInset>
        <CommandPalette />
      </SidebarProvider>

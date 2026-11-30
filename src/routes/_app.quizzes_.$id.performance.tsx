@@ -193,10 +193,10 @@ function QuizPerformancePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="max-md:hidden">
             <Link to="/quizzes"><ArrowLeft className="h-4 w-4 mr-2" />Voltar</Link>
           </Button>
-          <h1 className="text-2xl font-bold tracking-tight">Performance</h1>
+          <h1 className="titulo-da-tela text-2xl font-bold tracking-tight">Performance</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:min-h-11">
           {[7, 30, 90].map((d) => (

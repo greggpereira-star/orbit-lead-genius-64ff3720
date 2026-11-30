@@ -184,7 +184,7 @@ function AnalyticsPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Analytics</h1>
+          <h1 className="titulo-da-tela text-2xl font-bold tracking-tight md:text-3xl">Analytics</h1>
           <p className="text-sm text-muted-foreground">
             {atualizadoEm ? `Atualizado às ${atualizadoEm}` : 'Carregando…'} · leads criados {fraseDoPeriodo(dias)}
           </p>

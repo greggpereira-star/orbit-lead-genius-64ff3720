@@ -266,7 +266,7 @@ function WhatsAppOficial() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold flex items-center gap-2">
+        <h2 className="titulo-da-tela text-xl font-semibold flex items-center gap-2">
           <MessageCircle className="h-5 w-5" /> WhatsApp Business (API oficial)
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -337,7 +337,7 @@ function WhatsAppOficial() {
                 <div key={n.phone_number_id} className="rounded-lg border p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-medium tabular-nums">+{n.display_phone}</div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Badge variant={n.status === "active" ? "default" : "destructive"}>
                         {n.status === "active" ? "Ativo no Leadflow" : "Desconectado"}
                       </Badge>

@@ -56,7 +56,7 @@ function QuickRepliesSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold">Respostas rápidas</h2>
+        <h2 className="titulo-da-tela text-xl font-semibold">Respostas rápidas</h2>
         <p className="text-sm text-muted-foreground">
           Crie atalhos de mensagens prontas para agilizar o atendimento no Chat ao vivo. Digite{" "}
           <code className="bg-muted px-1 rounded">/</code> na caixa de resposta para abrir o

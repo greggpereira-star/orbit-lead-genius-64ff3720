@@ -1100,7 +1100,12 @@ export function LeadDetailDialog({
       {/* Teto na altura do modal inteiro: cabeçalho e aviso de repetido têm
           altura variável (no celular quebram em várias linhas), e somados aos
           82vh do corpo passavam da tela. Quem cede espaço é o corpo. */}
-      <DialogContent className="flex max-h-[96dvh] max-w-[64rem] flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex max-h-[96dvh] max-w-[64rem] flex-col gap-0 overflow-hidden p-0 max-sm:overflow-hidden max-sm:p-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none max-sm:pt-[env(safe-area-inset-top)]"
+        /* O foco vai para a ficha, e não para o primeiro botão: no celular o nome abria contornado. */
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.target as HTMLElement | null)?.focus?.();
+        }}>
         {/* Cabeçalho: identidade + etapa + a ação principal, tudo na primeira
             linha de leitura. Antes o topo era só o nome e uma data, e a ação
             mais usada (WhatsApp) ficava enterrada abaixo de seis campos. */}
@@ -1108,7 +1113,7 @@ export function LeadDetailDialog({
           <div className="flex flex-wrap items-start justify-between gap-4">
             {/* `pr-8`: o botão de fechar fica sobre esta linha quando ela ocupa a
                 largura toda. */}
-            <div className="flex min-w-0 items-center gap-3.5 pr-8">
+            <div className="flex min-w-0 items-center gap-3.5 pr-8 max-sm:pr-12">
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarTone(name)}`}
                 aria-hidden="true"
@@ -1252,7 +1257,7 @@ export function LeadDetailDialog({
             do espaço livre do pai. Sem altura definida não existe espaço livre,
             a area de conteudo virava 0px e a aba abria vazia com o modal
             encolhido na altura das abas. */}
-        <div className="flex h-[82vh] min-h-0 flex-col overflow-hidden">
+        <div className="flex h-[82vh] min-h-0 flex-col overflow-hidden max-sm:h-auto max-sm:flex-1">
           <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
             {/* Seis abas agrupam por pergunta: quem é, como falo, o que quer,
                 por onde passou, o que combinei, o que anexei. O layout

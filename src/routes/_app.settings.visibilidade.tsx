@@ -69,7 +69,7 @@ function VisibilidadePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="flex items-center gap-2 text-xl font-semibold">
+        <h2 className="titulo-da-tela flex items-center gap-2 text-xl font-semibold">
           <EyeOff className="h-5 w-5" /> Quem vê as conversas
         </h2>
         <p className="text-sm text-muted-foreground">

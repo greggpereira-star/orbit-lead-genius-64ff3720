@@ -38,16 +38,17 @@ function QuizPreviewPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="max-md:hidden">
             <Link to="/quizzes"><ArrowLeft className="h-4 w-4 mr-2" />Voltar</Link>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Preview</h1>
+            <h1 className="titulo-da-tela text-2xl font-bold tracking-tight">Preview</h1>
             <p className="text-sm text-muted-foreground">{quiz?.name ?? 'Carregando...'}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-md border bg-card p-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* No celular a prévia já está no tamanho de celular. */}
+          <div className="flex rounded-md border bg-card p-1 max-md:hidden">
             {(Object.keys(DEVICE_SIZES) as Device[]).map((d) => {
               const Icon = DEVICE_SIZES[d].icon;
               return (
@@ -78,7 +79,7 @@ function QuizPreviewPage() {
         </div>
       </div>
 
-      <Card className="p-6 bg-muted/30 flex justify-center overflow-auto">
+      <Card className="p-6 bg-muted/30 flex justify-center overflow-auto max-md:p-2">
         {previewUrl ? (
           <div
             className="bg-background rounded-lg shadow-lg overflow-hidden transition-all"

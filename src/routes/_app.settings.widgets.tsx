@@ -115,7 +115,7 @@ function WidgetsSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold">Widgets para o seu site</h2>
+        <h2 className="titulo-da-tela text-xl font-semibold">Widgets para o seu site</h2>
         <p className="text-muted-foreground text-sm">
           Instale o chat ao vivo e o botão de WhatsApp em qualquer site. Todos os cliques e conversas são rastreados
           automaticamente (UTMs, fbclid, gclid) e viram leads no seu CRM.

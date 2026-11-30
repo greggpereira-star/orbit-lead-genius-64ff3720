@@ -123,15 +123,15 @@ function QuizResultsPage() {
 
   return createPortal(
     <div className="fixed inset-0 z-40 flex flex-col bg-background">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
-        <Button asChild variant="ghost" size="sm">
+      <header className="max-md:h-auto max-md:min-h-14 max-md:gap-2 max-md:px-2 max-md:pt-[env(safe-area-inset-top)] flex h-14 shrink-0 items-center gap-3 border-b px-4">
+        <Button asChild variant="ghost" size="sm" className="shrink-0 max-md:w-11 max-md:px-0">
           <Link to="/quizzes/$id/builder" params={{ id }}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Voltar ao Builder
+            <ArrowLeft className="mr-2 h-4 w-4 max-md:mr-0" />
+            <span className="max-md:sr-only">Voltar ao Builder</span>
           </Link>
         </Button>
-        <div className="border-l pl-3">
-          <h1 className="text-sm font-bold leading-none">{quiz?.name ?? "Quiz"}</h1>
+        <div className="min-w-0 flex-1 border-l pl-3">
+          <h1 className="truncate text-sm font-bold leading-tight">{quiz?.name ?? "Quiz"}</h1>
           <p className="mt-0.5 text-xs text-muted-foreground">Resultados</p>
         </div>
         <Button size="sm" className="ml-auto" onClick={() => void salvar()} disabled={salvando}>
@@ -230,7 +230,7 @@ function QuizResultsPage() {
                   </div>
                   <button
                     onClick={() => setTiers((x) => x.filter((_, k) => k !== i))}
-                    className="text-muted-foreground transition-colors hover:text-destructive"
+                    className="text-muted-foreground transition-colors hover:text-destructive max-md:-m-3 max-md:p-3"
                     aria-label={`Remover ${t.label}`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -266,7 +266,7 @@ function QuizResultsPage() {
                           atualizar(i, { whatsappTemplate: `${t.whatsappTemplate ?? ""}{{${v}}}` })
                         }
                         title={`Inserir {{${v}}} no fim da mensagem`}
-                        className="rounded border border-dashed px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                        className="rounded border border-dashed px-1.5 py-0.5 max-md:min-h-[34px] max-md:px-3 font-mono text-[11px] md:text-[10px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
                       >
                         {`{{${v}}}`}
                       </button>
