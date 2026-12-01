@@ -11,6 +11,7 @@ import { fetchLead, getLeadForm, type MetaLead } from "./meta-graph.server";
 import { dispatchLeadWhatsApp } from "./whatsapp-automation.server";
 import { resolveAdAttribution } from "./meta-attribution.server";
 import { resolveEntryStageId } from "./entry-stage.server";
+import { enviarAoCvCrmSeConfigurado } from "../modules/cvcrm/lib/envioAoCvCrm";
 
 /**
  * Marca o lead quando o mesmo telefone já existe na empresa.
@@ -415,12 +416,12 @@ export async function processMetaLeadEvent(
       processed_at: new Date().toISOString(),
     });
 
-    // Always deliver to CV.CRM (async, retry worker handles failures)
-    void admin.functions
-      .invoke("send-cvcrm-lead", {
-        body: { lead_id: insertedLead.id, tenant_id: page.company_id, source: "meta_leadads" },
-      })
-      .catch(() => undefined);
+    // CV CRM, só para quem tem a integração. Assíncrono: não segura a captação.
+    void enviarAoCvCrmSeConfigurado(admin, {
+      empresaId: page.company_id,
+      leadId: insertedLead.id,
+      origem: "meta_leadads",
+    });
 
     // Saudação ao lead + alerta ao corretor via WhatsApp. Assíncrono e à prova
     // de falha: o que der errado vira linha em whatsapp_messages, nunca exceção.

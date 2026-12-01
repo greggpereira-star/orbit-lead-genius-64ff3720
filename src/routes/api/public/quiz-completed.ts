@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { pontuacaoNoServidor } from '@/modules/quiz/lib/pontuacaoNoServidor';
+import { enviarAoCvCrmSeConfigurado } from '@/modules/cvcrm/lib/envioAoCvCrm';
 import { LIMITES_ENTRADA, limitarNome, limitarVariaveis, sessaoValida } from '@/modules/quiz/lib/entradaPublica';
 import {
   CHAVE_WEBHOOK_ENVIADO, montarCorpoDoWebhook, submissaoElegivel, urlDeWebhookSegura,
@@ -212,24 +213,7 @@ export const Route = createFileRoute('/api/public/quiz-completed')({
             // Despacho para o CV.CRM, pelo mesmo motivo: `cvcrm_integrations`
             // devolvia 401 para o visitante, então o lead do quiz nunca chegou
             // ao CRM do cliente.
-            try {
-              const { data: integ } = await supabaseAdmin
-                .from('cvcrm_integrations')
-                .select('is_active, connection_status')
-                .eq('company_id', q.company_id)
-                .maybeSingle();
-              const i = integ as { is_active?: boolean; connection_status?: string } | null;
-              if (i?.is_active && i.connection_status === 'connected') {
-                await supabaseAdmin.functions.invoke('send-cvcrm-lead', {
-                  body: { lead_id: l.id, tenant_id: q.company_id, trace_id: crypto.randomUUID() },
-                });
-              }
-            } catch (err) {
-              console.error(JSON.stringify({
-                scope: 'quiz-completed', msg: 'cvcrm_falhou',
-                lead_id: l.id, erro: err instanceof Error ? err.message : String(err),
-              }));
-            }
+            await enviarAoCvCrmSeConfigurado(supabaseAdmin, { empresaId: q.company_id, leadId: l.id });
           }
         }
 

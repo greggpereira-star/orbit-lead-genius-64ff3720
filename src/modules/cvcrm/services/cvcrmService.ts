@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { healthService } from '@/modules/audit/services/healthService';
 import { toast } from 'sonner';
+import { AVISO_SEM_INTEGRACAO, cvCrmConfigurado } from '@/modules/cvcrm/lib/envioAoCvCrm';
 
 /**
  * CV.CRM Integration Service
@@ -76,6 +77,10 @@ export const cvcrmService = {
    */
   async syncLead(companyId: string, leadId: string): Promise<{ success: boolean; data?: any; error?: any }> {
     try {
+      if (!(await cvCrmConfigurado(supabase, companyId))) {
+        return { success: false, error: AVISO_SEM_INTEGRACAO };
+      }
+
       const { data, error: functionError } = await supabase.functions.invoke('send-cvcrm-lead', {
         body: { lead_id: leadId, tenant_id: companyId, trace_id: crypto.randomUUID() }
       });
@@ -90,6 +95,11 @@ export const cvcrmService = {
 
   async sendTestLead(companyId: string): Promise<{ success: boolean; data?: any; error?: any }> {
     try {
+      // Antes de criar o lead: sem integração, ele ficaria na base à toa.
+      if (!(await cvCrmConfigurado(supabase, companyId))) {
+        return { success: false, error: AVISO_SEM_INTEGRACAO };
+      }
+
       // Create a test lead in Alt Flow
       const { data: lead, error: leadError } = await supabase
         .from('leads')

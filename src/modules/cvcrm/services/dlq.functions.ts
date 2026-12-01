@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { exigirPapel } from '@/lib/acessoPorEmpresa';
+import { AVISO_SEM_INTEGRACAO, cvCrmConfigurado } from '@/modules/cvcrm/lib/envioAoCvCrm';
 
 const reprocessDlqSchema = z.object({
   dlqId: z.string().uuid(),
@@ -44,6 +45,14 @@ export const reprocessCvcrmDlqEntry = createServerFn({ method: 'POST' })
       return {
         success: true,
         message: 'Este item já estava marcado como resolvido.',
+        traceId: null,
+      };
+    }
+
+    if (!(await cvCrmConfigurado(supabaseAdmin, data.companyId))) {
+      return {
+        success: false,
+        message: `${AVISO_SEM_INTEGRACAO} O item continua na fila de falhas.`,
         traceId: null,
       };
     }
