@@ -37,8 +37,9 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { deleteLeads, listLeads, type LeadRow } from '../services/leadService';
 import {
-  listStages, moveLeadToStage, orderBetween, type Stage,
+  listStages, moveLeadToStage, newLeadBoardOrder, orderBetween, type Stage,
 } from '../services/stageService';
+import { AcoesEmLote } from './AcoesEmLote';
 import { LossReasonDialog } from '@/modules/crm/components/LossReasonDialog';
 import {
   getLeadCity, getLeadOrigin, channelLabel, toTitleCase, whatsappLink, relativeTime,
@@ -292,6 +293,11 @@ export function KanbanBoard({
     return selectedIds.filter((id) => onBoard.has(id));
   }, [columns, selectedIds]);
 
+  const selecionadosNoBoard = useMemo(() => {
+    const porId = new Map(columns.flatMap((c) => c.leads.map((l) => [l.id, l] as const)));
+    return visibleSelected.map((id) => porId.get(id)!);
+  }, [columns, visibleSelected]);
+
   const toggleLead = (id: string) =>
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -404,7 +410,7 @@ export function KanbanBoard({
         stageId: destino.id,
         // Topo da coluna: é onde um lead recém-mexido faz sentido estar, e o
         // menu não conhece a posição entre os vizinhos.
-        boardOrder: 0,
+        boardOrder: newLeadBoardOrder(),
         fromStageName: origem,
         toStageName: destino.name,
       });
@@ -413,7 +419,7 @@ export function KanbanBoard({
     moveMutation.mutate({
       leadId: lead.id,
       stageId: destino.id,
-      boardOrder: 0,
+      boardOrder: newLeadBoardOrder(),
       fromStageName: origem,
       toStageName: destino.name,
     });
@@ -794,9 +800,10 @@ export function KanbanBoard({
       {selecting && (
         <div
           role="status"
-          className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4"
+          // No celular a barra de abas ocupa o rodapé: a de seleção fica acima dela.
+          className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 max-md:bottom-[calc(63px+env(safe-area-inset-bottom))] max-md:px-2"
         >
-          <div className="pointer-events-auto flex items-center gap-3 rounded-full border bg-card/95 py-2 pl-5 pr-2 shadow-lg backdrop-blur">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-full border bg-card/95 py-2 pl-5 pr-2 shadow-lg backdrop-blur max-md:w-full max-md:gap-2 max-md:rounded-[16px] max-md:px-[13px]">
             <span className="text-sm font-medium tabular-nums">
               {visibleSelected.length === 0
                 ? 'Toque nos cards para selecionar'
@@ -804,6 +811,16 @@ export function KanbanBoard({
                     visibleSelected.length === 1 ? 'lead selecionado' : 'leads selecionados'
                   }`}
             </span>
+            {companyId && !leitura && (
+              <AcoesEmLote
+                companyId={companyId}
+                selecionados={selecionadosNoBoard}
+                aoConcluir={(falhas) => {
+                  setSelectedIds(falhas);
+                  if (!falhas.length) onExitSelection?.();
+                }}
+              />
+            )}
             <Button variant="ghost" size="sm" className="rounded-full" onClick={onExitSelection}>
               Cancelar
             </Button>

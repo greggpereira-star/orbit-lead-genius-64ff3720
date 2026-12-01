@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { listStages, moveLeadToStage, type Stage } from "../services/stageService";
+import { listStages, moveLeadToStage, newLeadBoardOrder, type Stage } from "../services/stageService";
 import { LossReasonDialog } from "./LossReasonDialog";
 
 /**
@@ -65,7 +65,7 @@ export function EtapaDoLead({
         stageId: v.stage.id,
         // O modal não conhece a posição na coluna; entra no topo, que é onde
         // um lead recém-mexido faz sentido estar.
-        boardOrder: 0,
+        boardOrder: newLeadBoardOrder(),
         fromStageName: current?.name ?? null,
         toStageName: v.stage.name,
         lossReasonId: v.lossReasonId ?? null,
@@ -186,7 +186,7 @@ export function FecharNegocio({
       moveLeadToStage({
         leadId,
         stageId: v.stage.id,
-        boardOrder: 0,
+        boardOrder: newLeadBoardOrder(),
         fromStageName: atual?.name ?? null,
         toStageName: v.stage.name,
         lossReasonId: v.lossReasonId ?? null,

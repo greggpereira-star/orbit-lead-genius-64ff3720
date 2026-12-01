@@ -70,7 +70,7 @@ function PipelinePage() {
           <h1 className="titulo-da-tela text-2xl font-bold tracking-tight">Pipeline</h1>
           <p className="text-sm text-muted-foreground">
             {selecting
-              ? 'Clique nos cards que você quer excluir.'
+              ? 'Clique nos cards para mover, trocar o responsável ou excluir.'
               : total > 0
                 ? `${total} ${total === 1 ? 'lead' : 'leads'} no funil.${leitura ? '' : ' Arraste para mudar de etapa.'}`
                 : 'Arraste os leads entre as etapas do seu funil.'}

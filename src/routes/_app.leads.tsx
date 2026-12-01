@@ -1,9 +1,9 @@
-import { createFileRoute, useNavigate, useParams } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { celulaCsv } from '@/lib/csvSeguro';
-import { ChevronLeft, ChevronRight, Columns3, Download, Loader2, Plus, Trash2, UserPlus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns3, Download, Loader2, Plus, PhoneForwarded, Trash2, UserPlus } from 'lucide-react';
 
 import { LeadDetailDialog } from '@/modules/crm/components/LeadDetailDialog';
 import { getLeadOrigin, toTitleCase } from '@/modules/crm/lib/leadFields';
@@ -14,6 +14,7 @@ import {
 import { listStages } from '@/modules/crm/services/stageService';
 import { listarMembrosDaEquipe } from '@/modules/crm/services/teamService';
 import { ResumoDeLeads, type Foco } from '@/modules/crm/components/lista/ResumoDeLeads';
+import { AcoesEmLote } from '@/modules/crm/components/AcoesEmLote';
 import { NavegacaoDeLeads, type FiltroDaBarra, type FiltroLigado } from '@/modules/crm/components/lista/NavegacaoDeLeads';
 import { CartoesDeLeads, TabelaDeLeads } from '@/modules/crm/components/lista/TabelaDeLeads';
 
@@ -63,6 +64,10 @@ import {
   type LeadRow,
 } from '@/modules/crm/services/leadService';
 
+
+/** Mover é um pedido por lead: acima disso, a pessoa não consegue conferir o que está fazendo. */
+const TETO_DO_LOTE = 1000;
+const TETO_DE_EXCLUSAO = 100;
 
 export const Route = createFileRoute('/_app/leads')({
   component: LeadsPage,
@@ -281,7 +286,7 @@ function LeadsPage() {
   const bulkDeleteMutation = useMutation({
     mutationFn: () => {
       if (!companyId) throw new Error('Workspace não carregado.');
-      return deleteLeads({ leadIds: selectedIds, companyId });
+      return deleteLeads({ leadIds: selecionados.map((l) => l.id), companyId });
     },
     onSuccess: async (count) => {
       await queryClient.invalidateQueries({ queryKey: ['leads'] });
@@ -370,6 +375,8 @@ function LeadsPage() {
   const paginaAtual = Math.min(pagina, totalPaginas);
   const inicio = (paginaAtual - 1) * porPagina;
   const leadsDaPagina = leads.slice(inicio, inicio + porPagina);
+  // Só conta o que ainda está na lista filtrada: nada fora da vista é alterado ou excluído.
+  const selecionados = leads.filter((l) => selectedIds.includes(l.id));
   const totalPorGrupo = new Map(agruparPorChegada(leads, agora).map((g) => [g.titulo, g.leads.length]));
 
   /* A ficha abre com um clique. Quem tem o costume do duplo clique mandaria o
@@ -450,6 +457,11 @@ function LeadsPage() {
         <h1 className="titulo-da-tela text-[26px] font-bold leading-[34px] tracking-tight text-foreground">Leads</h1>
 
         <div className="flex items-center gap-2">
+          <Button asChild variant="outline" className="h-11 gap-2 font-bold md:h-10">
+            <Link to="/atender">
+              <PhoneForwarded className="h-4 w-4" /> Atender agora
+            </Link>
+          </Button>
           {podeExportarDados && (
           <Button 
             variant="outline" 
@@ -571,20 +583,25 @@ function LeadsPage() {
         }
       />
 
-      {/* Barra só aparece com algo selecionado: parada, ocuparia uma faixa da
-          tela pra oferecer uma ação impossível. */}
-      {selectedIds.length > 0 && (
-        <div className="cartao flex flex-wrap items-center justify-between gap-3 border-primary/25 bg-primary/[0.04] px-4 py-3">
-          <span className="text-sm font-semibold">
-            {selectedIds.length === 1
-              ? '1 lead selecionado'
-              : `${selectedIds.length} leads selecionados`}
+      {/* Barra só aparece com algo selecionado. */}
+      {selecionados.length > 0 && (
+        <div className="cartao sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-primary/25 px-4 py-3 shadow-md">
+          <span className="flex flex-wrap items-center gap-x-3 text-sm font-semibold">
+            {selecionados.length === 1 ? '1 lead selecionado' : `${selecionados.length} leads selecionados`}
+            {selecionados.length < leads.length && leads.length <= TETO_DO_LOTE && (
+              <button type="button" className="min-h-11 font-semibold text-primary hover:underline md:min-h-0" onClick={() => setSelectedIds(leads.map((l) => l.id))}>
+                Selecionar todos os {leads.length}
+              </button>
+            )}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!leitura && companyId && (
+              <AcoesEmLote companyId={companyId} selecionados={selecionados} aoConcluir={(falhas) => setSelectedIds(falhas)} />
+            )}
             <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>
               Limpar seleção
             </Button>
-            {podeExcluir && (
+            {podeExcluir && selecionados.length <= TETO_DE_EXCLUSAO && (
               <Button
                 variant="destructive"
                 size="sm"
@@ -596,6 +613,10 @@ function LeadsPage() {
               </Button>
             )}
           </div>
+          {/* Exclusão não tem volta: acima disso, só em partes. */}
+          {podeExcluir && selecionados.length > TETO_DE_EXCLUSAO && (
+            <p className="w-full text-xs text-muted-foreground">Para excluir, selecione até {TETO_DE_EXCLUSAO} por vez.</p>
+          )}
         </div>
       )}
 
@@ -698,8 +719,8 @@ function LeadsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Excluir {selectedIds.length}{' '}
-              {selectedIds.length === 1 ? 'lead' : 'leads'}?
+              Excluir {selecionados.length}{' '}
+              {selecionados.length === 1 ? 'lead' : 'leads'}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               Some junto tudo que está preso a eles: anotações, anexos,

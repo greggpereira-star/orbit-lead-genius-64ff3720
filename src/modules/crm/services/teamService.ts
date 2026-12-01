@@ -6,50 +6,17 @@
  * 03/10/2026: 0 dos 489 leads tinham dono. Sem isso não há como perguntar
  * "quantos leads o João está segurando?" nem cobrar follow-up de alguém.
  */
-import { supabase } from '@/integrations/supabase/client';
+import type { Responsavel } from '@/lib/equipe/responsaveis';
 
-export interface MembroDaEquipe {
-  userId: string;
-  nome: string;
-  email: string | null;
-  papel: string | null;
-}
+export type MembroDaEquipe = Responsavel;
 
 /**
- * Duas consultas em vez de um join embutido: `memberships.user_id` aponta para
- * `auth.users`, não para `profiles`, então o PostgREST não tem relação para
- * encadear. Pedir o join geraria erro em runtime, não em compilação.
+ * Pelo servidor: a regra do banco só deixa o navegador ler o próprio vínculo, e a lista montada
+ * aqui mostrava apenas quem estava logado.
  */
 export async function listarMembrosDaEquipe(companyId: string): Promise<MembroDaEquipe[]> {
-  const { data: vinculos, error } = await (supabase as any)
-    .from('memberships')
-    .select('user_id, role')
-    .eq('company_id', companyId);
-  if (error) throw new Error(error.message);
-
-  const ids = (vinculos ?? []).map((v: { user_id: string }) => v.user_id);
-  if (!ids.length) return [];
-
-  const { data: perfis } = await (supabase as any)
-    .from('profiles')
-    .select('id, full_name, email')
-    .in('id', ids);
-
-  const porId = new Map<string, { full_name: string | null; email: string | null }>(
-    (perfis ?? []).map((p: { id: string; full_name: string | null; email: string | null }) =>
-      [p.id, { full_name: p.full_name, email: p.email }]),
-  );
-
-  return (vinculos ?? [])
-    .map((v: { user_id: string; role: string | null }) => {
-      const p = porId.get(v.user_id);
-      return {
-        userId: v.user_id,
-        // Sem nome preenchido, o e-mail identifica melhor que um uuid.
-        nome: p?.full_name?.trim() || p?.email?.split('@')[0] || 'Sem nome',
-        email: p?.email ?? null,
-        papel: v.role,
-      };
-    })
-    .sort((a: MembroDaEquipe, b: MembroDaEquipe) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  // Carregada na hora, como as outras funções de servidor chamadas pelos serviços.
+  const { listarResponsaveis } = await import('@/lib/equipe.functions');
+  const r = await listarResponsaveis();
+  return r.companyId === companyId ? r.membros : [];
 }

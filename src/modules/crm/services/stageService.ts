@@ -139,6 +139,8 @@ export interface MoveLeadInput {
    */
   lossReasonId?: string | null;
   lostNotes?: string | null;
+  /** Em lote: espera o envio da venda, para não disparar centenas de pedidos de uma vez. */
+  aguardarVenda?: boolean;
 }
 
 /**
@@ -193,9 +195,10 @@ export async function moveLeadToStage(input: MoveLeadInput): Promise<void> {
   // Fire-and-forget: o card já se moveu na tela, e uma falha de mídia não pode
   // desfazer um movimento de pipeline.
   if (stage.kind === 'won') {
-    void import('@/lib/google-ads.functions')
+    const envio = import('@/lib/google-ads.functions')
       .then(({ enviarConversaoVenda }) => enviarConversaoVenda({ data: { leadId: input.leadId } }))
       .catch((err) => console.error('Falha ao enviar conversão de venda', err));
+    if (input.aguardarVenda) await envio;
   }
 }
 

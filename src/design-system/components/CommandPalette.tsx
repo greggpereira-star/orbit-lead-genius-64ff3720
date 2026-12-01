@@ -1,5 +1,5 @@
 import * as React from "react"
-import { BarChart3, FileText, GitPullRequest, LayoutDashboard, ListChecks, LogOut, Plug, Settings, Share2, Users, Zap } from "lucide-react"
+import { BarChart3, FileText, GitPullRequest, LayoutDashboard, ListChecks, LogOut, PhoneForwarded, Plug, Settings, Share2, Users, Zap } from "lucide-react"
 
 import {
   CommandDialog,
@@ -15,6 +15,7 @@ import { useAuth } from "@/core/auth/hooks/useAuth"
 
 const TELAS = [
   { rotulo: "Dashboard", icone: LayoutDashboard, to: "/dashboard" },
+  { rotulo: "Atender agora", icone: PhoneForwarded, to: "/atender" },
   { rotulo: "Leads", icone: Users, to: "/leads" },
   { rotulo: "Pipeline", icone: GitPullRequest, to: "/pipeline" },
   { rotulo: "Tarefas", icone: ListChecks, to: "/tarefas" },

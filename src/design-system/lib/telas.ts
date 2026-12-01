@@ -29,6 +29,7 @@ const SECOES_DE_CONFIGURACOES: Record<string, string> = {
 
 const TELAS: Record<string, string> = {
   dashboard: "Início",
+  atender: "Atender agora",
   leads: "Leads",
   pipeline: "Pipeline",
   tarefas: "Tarefas",

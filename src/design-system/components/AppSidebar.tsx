@@ -9,6 +9,7 @@ import {
   Settings,
   Zap,
   Headset,
+  PhoneForwarded,
  
   ShieldCheck,
   Sparkles,
@@ -76,6 +77,7 @@ export const menuGroups: { label: string; accent: string; items: MenuItem[] }[] 
     label: 'Captação & CRM',
     accent: '',
     items: [
+      { title: 'Atender agora', icon: PhoneForwarded, to: '/atender' },
       { title: 'Leads', icon: Users, to: '/leads' },
       { title: 'Pipeline', icon: GitPullRequest, to: '/pipeline' },
       { title: 'Tarefas', icon: ListChecks, to: '/tarefas' },

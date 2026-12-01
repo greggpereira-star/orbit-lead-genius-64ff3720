@@ -17,6 +17,7 @@ import {
   podeConvidar,
   podeRemover,
 } from "@/lib/equipe/regras";
+import { montarResponsaveis } from "@/lib/equipe/responsaveis";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function contextoDeAdministracao(admin: any, userId: string) {
@@ -100,6 +101,22 @@ export const listarEquipe = createServerFn({ method: "GET" })
         (c) => ({ id: c.id, email: c.email, papel: c.role, criadoEm: c.created_at, expiraEm: c.expires_at }),
       ),
     };
+  });
+
+/** A lista para o campo "responsável": vale para qualquer pessoa da equipe, não só quem administra. */
+export const listarResponsaveis = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+    const { companyId, role } = await papelNaEmpresa(admin, context.userId);
+    const { data: vinculos, error } = await admin.from("memberships").select("user_id, role").eq("company_id", companyId);
+    if (error) throw new Error("Não foi possível ler a equipe.");
+    const ids = ((vinculos ?? []) as Array<{ user_id: string }>).map((v) => v.user_id);
+    const { data: perfis } = ids.length
+      ? await admin.from("profiles").select("id, full_name, email").in("id", ids)
+      : { data: [] };
+    return { companyId, membros: montarResponsaveis(vinculos ?? [], perfis ?? [], podeAdministrar(role)) };
   });
 
 export const criarConvite = createServerFn({ method: "POST" })

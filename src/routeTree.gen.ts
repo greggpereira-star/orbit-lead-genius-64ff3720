@@ -20,6 +20,7 @@ import { Route as OauthCallbackRouteImport } from './routes/oauth-callback'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AppAnalyticsRouteImport } from './routes/_app.analytics'
+import { Route as AppAtenderRouteImport } from './routes/_app.atender'
 import { Route as AppAutomationsRouteImport } from './routes/_app.automations'
 import { Route as AppChatReportsRouteImport } from './routes/_app.chat-reports'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
@@ -151,6 +152,11 @@ const TermsRoute = TermsRouteImport.update({
 const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAtenderRoute = AppAtenderRouteImport.update({
+  id: '/atender',
+  path: '/atender',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAutomationsRoute = AppAutomationsRouteImport.update({
@@ -573,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/analytics': typeof AppAnalyticsRouteWithChildren
+  '/atender': typeof AppAtenderRoute
   '/automations': typeof AppAutomationsRoute
   '/chat-reports': typeof AppChatReportsRoute
   '/dashboard': typeof AppDashboardRoute
@@ -663,6 +670,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/analytics': typeof AppAnalyticsRouteWithChildren
+  '/atender': typeof AppAtenderRoute
   '/automations': typeof AppAutomationsRoute
   '/chat-reports': typeof AppChatReportsRoute
   '/dashboard': typeof AppDashboardRoute
@@ -755,6 +763,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/_app/analytics': typeof AppAnalyticsRouteWithChildren
+  '/_app/atender': typeof AppAtenderRoute
   '/_app/automations': typeof AppAutomationsRoute
   '/_app/chat-reports': typeof AppChatReportsRoute
   '/_app/dashboard': typeof AppDashboardRoute
@@ -847,6 +856,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/terms'
     | '/analytics'
+    | '/atender'
     | '/automations'
     | '/chat-reports'
     | '/dashboard'
@@ -937,6 +947,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/terms'
     | '/analytics'
+    | '/atender'
     | '/automations'
     | '/chat-reports'
     | '/dashboard'
@@ -1028,6 +1039,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/terms'
     | '/_app/analytics'
+    | '/_app/atender'
     | '/_app/automations'
     | '/_app/chat-reports'
     | '/_app/dashboard'
@@ -1225,6 +1237,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AppAnalyticsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/atender': {
+      id: '/_app/atender'
+      path: '/atender'
+      fullPath: '/atender'
+      preLoaderRoute: typeof AppAtenderRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/automations': {
@@ -1863,6 +1882,7 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAnalyticsRoute: typeof AppAnalyticsRouteWithChildren
+  AppAtenderRoute: typeof AppAtenderRoute
   AppAutomationsRoute: typeof AppAutomationsRoute
   AppChatReportsRoute: typeof AppChatReportsRoute
   AppDashboardRoute: typeof AppDashboardRoute
@@ -1890,6 +1910,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAnalyticsRoute: AppAnalyticsRouteWithChildren,
+  AppAtenderRoute: AppAtenderRoute,
   AppAutomationsRoute: AppAutomationsRoute,
   AppChatReportsRoute: AppChatReportsRoute,
   AppDashboardRoute: AppDashboardRoute,
