@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  Users, TrendingUp, TrendingDown, Flame, ListChecks, Megaphone, Zap, ArrowUpRight, MessageSquare,
+  TrendingUp, TrendingDown, Megaphone, ArrowUpRight, MessageSquare,
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -33,6 +33,10 @@ const RANGES = [
   { label: '90d', days: 90 },
 ] as const;
 
+const pct = (n: number) => `${n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+/** "2026-11-30" vira "30/11". */
+const diaCurto = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+
 const PIE_COLORS = [
   'var(--primary)',
   'oklch(0.68 0.19 145)',
@@ -47,12 +51,14 @@ function DashboardPage() {
   const companyId = company?.id;
   const [days, setDays] = useState<number>(30);
 
-  const { data, isLoading } = useQuery({
+  const { data, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['dashboard', companyId, days],
     queryFn: () => dashboardService.getKpis(companyId as string, days),
     enabled: !!companyId,
     staleTime: 60_000,
   });
+  // Sem dado ainda é espera, nunca zero.
+  const isLoading = !data && !isError;
 
   return (
     <div className="space-y-6">
@@ -84,35 +90,46 @@ function DashboardPage() {
         </div>
       </div>
 
+      {isError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[13px] border border-destructive/40 bg-destructive/10 p-[13px] text-sm">
+          <span>
+            {data ? 'Não deu para atualizar os números; abaixo estão os da última leitura.' : 'Não deu para ler os números.'}{' '}
+            <span className="text-muted-foreground">{(error as Error).message}</span>
+          </span>
+          <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching}>Tentar de novo</Button>
+        </div>
+      )}
+
+      {(data || isLoading) && (
+      <>
       {/* KPI cards */}
       <div className="grid grid-cols-2 gap-[13px] lg:grid-cols-4 lg:gap-4 [&>*]:min-w-0">
         <KpiCard
           title="Leads no período"
-          value={isLoading ? null : data?.leadsThisPeriod ?? 0}
+          value={data ? data.leadsThisPeriod : null}
           delta={data?.leadsDelta}
-          icon={Users}
-          hint={`Total geral: ${data?.totalLeads ?? 0}`}
+          hint={data ? `Total geral: ${data.totalLeads}${data.leadsDelta === null ? ' · sem período anterior completo para comparar' : ''}` : undefined}
         />
         <KpiCard
           title="Leads quentes 🔥"
-          value={isLoading ? null : data?.hotLeads ?? 0}
-          icon={Flame}
-          tone="warning"
-          hint={`Warm: ${data?.temperature.warm ?? 0} · Cold: ${data?.temperature.cold ?? 0}`}
+          value={data ? data.hotLeads : null}
+          hint={data ? `Mornos: ${data.temperature.warm} · Frios: ${data.temperature.cold} · Sem classificação: ${data.temperature.semClassificacao}` : undefined}
         />
         <KpiCard
-          title="Conversão Quiz"
-          value={isLoading ? null : `${(data?.quizConversion ?? 0).toFixed(1)}%`}
-          icon={ListChecks}
-          tone="success"
-          hint={`${data?.quizCompleted ?? 0} de ${data?.quizSubmissions ?? 0} completos`}
+          title="Conclusão do quiz"
+          value={data ? (data.quiz.taxa === null ? '—' : pct(data.quiz.taxa)) : null}
+          hint={data ? (data.quiz.visitantes === 0 ? 'Nenhum visitante no período' : `${data.quiz.concluidos} de ${data.quiz.visitantes} visitantes concluíram`) : undefined}
         />
         <KpiCard
           title="CRM entregue"
-          value={isLoading ? null : `${(data?.cvcrmSuccessRate ?? 0).toFixed(1)}%`}
-          icon={Zap}
-          tone={data && data.cvcrmFailed > 0 ? 'danger' : 'success'}
-          hint={`${data?.cvcrmDelivered ?? 0} entregues · ${data?.cvcrmFailed ?? 0} falhas`}
+          value={data ? (data.crm.taxa === null ? '—' : pct(data.crm.taxa)) : null}
+          hint={
+            !data
+              ? undefined
+              : data.crm.entregues + data.crm.falhas + data.crm.outros === 0
+                ? 'Nenhum envio ao CV.CRM no período'
+                : [`${data.crm.entregues} ${data.crm.entregues === 1 ? 'entregue' : 'entregues'}`, `${data.crm.falhas} ${data.crm.falhas === 1 ? 'falha' : 'falhas'}`, data.crm.outros ? `${data.crm.outros} sem desfecho` : null].filter(Boolean).join(' · ')
+          }
         />
       </div>
 
@@ -120,8 +137,8 @@ function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Leads & submissões por dia</CardTitle>
-            <CardDescription>Volume diário — atualização em tempo quase real</CardDescription>
+            <CardTitle>Leads e quizzes por dia</CardTitle>
+            <CardDescription>Horário de São Paulo; hoje ainda está em andamento</CardDescription>
           </CardHeader>
           <CardContent className="h-[300px]">
             {isLoading || !data ? (
@@ -140,13 +157,14 @@ function DashboardPage() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={(d) => d.slice(5)} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={diaCurto} />
                   <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                   <Tooltip
+                    labelFormatter={(d) => diaCurto(String(d))}
                     contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
                   />
                   <Area type="monotone" dataKey="leads" name="Leads" stroke="var(--primary)" fill="url(#gLeads)" strokeWidth={2} />
-                  <Area type="monotone" dataKey="submissions" name="Quiz" stroke="oklch(0.68 0.19 145)" fill="url(#gSubs)" strokeWidth={2} />
+                  <Area type="monotone" dataKey="quiz" name="Quiz concluído" stroke="oklch(0.68 0.19 145)" fill="url(#gSubs)" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -193,15 +211,17 @@ function DashboardPage() {
             <div className="grid grid-cols-3 gap-4">
               <div>
                 <p className="text-xs text-muted-foreground">Cliques</p>
-                <div className="text-2xl font-bold">{isLoading ? '—' : data?.whatsapp.clicks ?? 0}</div>
+                <div className="text-2xl font-bold">{data ? data.whatsapp.clicks : '—'}</div>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Viraram lead</p>
-                <div className="text-2xl font-bold">{data?.whatsapp.leadsFromClicks ?? 0}</div>
+                <div className="text-2xl font-bold">{data ? data.whatsapp.leadsFromClicks : '—'}</div>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Conversão</p>
-                <div className="text-2xl font-bold text-[var(--sucesso)]">{(data?.whatsapp.conversionRate ?? 0).toFixed(1)}%</div>
+                <div className="text-2xl font-bold text-[var(--sucesso)]">
+                  {data?.whatsapp.conversionRate == null ? '—' : pct(data.whatsapp.conversionRate)}
+                </div>
               </div>
             </div>
 
@@ -238,8 +258,8 @@ function DashboardPage() {
                 <div className="flex flex-wrap gap-1.5 text-xs">
                   <Badge variant="outline" className="bg-[var(--sucesso-suave)] border-[var(--sucesso-borda)]">Enviados: {data.whatsapp.capi.sent}</Badge>
                   <Badge variant="outline">Pendentes: {data.whatsapp.capi.pending}</Badge>
-                  <Badge variant="outline" className="bg-[var(--aviso-suave)] border-[var(--aviso-borda)]">Retry: {data.whatsapp.capi.failed}</Badge>
-                  <Badge variant="outline" className="bg-destructive/10 border-destructive/30">DLQ: {data.whatsapp.capi.deadLetter}</Badge>
+                  <Badge variant="outline" className="bg-[var(--aviso-suave)] border-[var(--aviso-borda)]">Nova tentativa: {data.whatsapp.capi.failed}</Badge>
+                  <Badge variant="outline" className="bg-destructive/10 border-destructive/30">Falha definitiva: {data.whatsapp.capi.deadLetter}</Badge>
                   <Badge variant="outline" className="text-muted-foreground">Sem integração: {data.whatsapp.capi.skipped}</Badge>
                 </div>
               </div>
@@ -254,12 +274,15 @@ function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Megaphone className="h-4 w-4" />Meta Lead Ads</CardTitle>
-            <CardDescription>Eventos recebidos no período</CardDescription>
+            <CardDescription>Leads recebidos no período</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <div className="text-3xl font-bold">{isLoading ? '—' : data?.metaLeads ?? 0}</div>
-              <p className="text-xs text-muted-foreground mt-1">Leads via webhook Facebook/Instagram</p>
+              <div className="text-3xl font-bold">{data ? data.metaLeads : '—'}</div>
+              <p className="text-xs text-muted-foreground mt-1">Processados, vindos do Facebook e do Instagram</p>
+              {!!data?.metaFalhas && (
+                <p className="mt-1 text-xs font-medium text-destructive">{data.metaFalhas} com falha no período</p>
+              )}
             </div>
 
             {data && (
@@ -303,11 +326,11 @@ function DashboardPage() {
             <Button asChild size="sm" variant="ghost"><Link to="/leads">Ver todos</Link></Button>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {!data ? (
               <div className="space-y-2">
                 {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
               </div>
-            ) : (data?.recentLeads.length ?? 0) === 0 ? (
+            ) : data?.recentLeads.length === 0 ? (
               <p className="text-sm text-muted-foreground py-6 text-center">Sem leads no período.</p>
             ) : (
               <div className="divide-y divide-border">
@@ -316,7 +339,7 @@ function DashboardPage() {
                     <div className="min-w-0">
                       <p className="font-medium truncate">{l.name ?? 'Sem nome'}</p>
                       <p className="text-xs text-muted-foreground truncate">
-                        {l.source ?? 'Direto'} · {new Date(l.created_at).toLocaleString('pt-BR')}
+                        {l.origem} · {new Date(l.created_at).toLocaleString('pt-BR')}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -330,6 +353,8 @@ function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+      </>
+      )}
     </div>
   );
 }
@@ -337,10 +362,9 @@ function DashboardPage() {
 interface KpiCardProps {
   title: string;
   value: number | string | null;
-  delta?: number;
-  icon: React.ComponentType<{ className?: string }>;
+  /** `null` = sem base para comparar. */
+  delta?: number | null;
   hint?: string;
-  tone?: 'default' | 'success' | 'warning' | 'danger';
 }
 
 function KpiCard({ title, value, delta, hint }: KpiCardProps) {
@@ -358,7 +382,7 @@ function KpiCard({ title, value, delta, hint }: KpiCardProps) {
               {typeof delta === 'number' && (
                 <span className={cn('flex items-center gap-1', delta >= 0 ? 'text-[var(--sucesso)]' : 'text-destructive')}>
                   {delta >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                  {delta >= 0 ? '+' : ''}{delta.toFixed(1)}% vs período anterior
+                  {delta >= 0 ? '+' : ''}{pct(delta)} vs mesmo trecho anterior
                 </span>
               )}
               {hint && <span className="block">{hint}</span>}
@@ -372,9 +396,9 @@ function KpiCard({ title, value, delta, hint }: KpiCardProps) {
 
 function TemperatureBadge({ t }: { t: string }) {
   const map: Record<string, { label: string; cls: string }> = {
-    hot: { label: '🔥 Hot', cls: 'bg-destructive/10 text-destructive border-destructive/30' },
-    warm: { label: 'Warm', cls: 'bg-[var(--aviso-suave)] text-[var(--aviso)] border-[var(--aviso-borda)]' },
-    cold: { label: 'Cold', cls: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
+    hot: { label: '🔥 Quente', cls: 'bg-destructive/10 text-destructive border-destructive/30' },
+    warm: { label: 'Morno', cls: 'bg-[var(--aviso-suave)] text-[var(--aviso)] border-[var(--aviso-borda)]' },
+    cold: { label: 'Frio', cls: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
   };
   const cfg = map[t] ?? { label: t, cls: '' };
   return <Badge variant="outline" className={cfg.cls}>{cfg.label}</Badge>;

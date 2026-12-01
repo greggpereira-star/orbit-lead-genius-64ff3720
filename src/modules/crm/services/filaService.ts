@@ -1,23 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
+import { lerTudo as todas } from "@/lib/lerTudo";
 import { emLotes } from "../lib/lote";
 import type { DadosDaFila } from "../lib/filaDeAtendimento";
 import { listLeads, type LeadRow } from "./leadService";
 import { listStages } from "./stageService";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-
-const POR_PEDIDO = 1000;
-
-/** Lê tudo, de mil em mil: a API corta em mil sem avisar. */
-async function todas<T>(consulta: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const linhas: T[] = [];
-  for (let de = 0; ; de += POR_PEDIDO) {
-    const { data, error } = await consulta(de, de + POR_PEDIDO - 1);
-    if (error) throw new Error(error.message);
-    linhas.push(...(data ?? []));
-    if ((data?.length ?? 0) < POR_PEDIDO) return linhas;
-  }
-}
 
 export async function carregarFila(companyId: string): Promise<DadosDaFila<LeadRow>> {
   const banco = supabase as any;
