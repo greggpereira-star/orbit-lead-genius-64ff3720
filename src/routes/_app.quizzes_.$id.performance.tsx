@@ -1,5 +1,7 @@
 import { FalhaDosNumeros } from "@/modules/quiz/components/FalhaDosNumeros";
-import { usePodeExportar } from '@/modules/permissoes/usePermissoes';
+import { usePodeExcluirLeads, usePodeExportar } from '@/modules/permissoes/usePermissoes';
+import { avisoDeFalhaAoResetar } from '@/modules/quiz/lib/falhaAoResetar';
+import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useParams } from '@tanstack/react-router';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -41,6 +43,9 @@ function QuizPerformancePage() {
   const { id } = useParams({ from: '/_app/quizzes_/$id/performance' });
   const { company, user } = useAuth();
   const podeExportarDados = usePodeExportar();
+  // Resetar apaga leads: segue a mesma permissão de excluir lead (o banco também confere).
+  const podeResetar = usePodeExcluirLeads();
+  const queryClient = useQueryClient();
   const [days, setDays] = useState(30);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [subs, setSubs] = useState<Submission[]>([]);
@@ -176,10 +181,18 @@ function QuizPerformancePage() {
       toast.success('Dados apagados', {
         description: `${r.submissoes} resposta(s), ${r.eventos} evento(s) e ${r.leads} lead(s).`,
       });
-      window.location.reload();
+      // Relê sem recarregar a página: recarregar apagaria o aviso antes de ser lido.
+      setMetrics(null);
+      setSubs([]);
+      setAbTests([]);
+      setEventosDeEtapa([]);
+      setAvancados({ eventos: [], submissoes: [] });
+      setTentativa((n) => n + 1);
+      void queryClient.invalidateQueries({ queryKey: ['leads'] });
+      void queryClient.invalidateQueries({ queryKey: ['quiz-visitors', id] });
     } catch (e) {
       console.error('Erro ao resetar', e);
-      toast.error('Não foi possível apagar os dados agora.');
+      toast.error(avisoDeFalhaAoResetar(e));
     } finally {
       setResetando(false);
     }
@@ -217,6 +230,7 @@ function QuizPerformancePage() {
             <Download className="h-4 w-4" /> {exportando ? 'Exportando…' : 'CSV'}
           </Button>
           )}
+          {podeResetar && (
           <Button
             size="sm"
             variant="outline"
@@ -225,8 +239,9 @@ function QuizPerformancePage() {
             className="gap-2 text-destructive hover:text-destructive"
             title="Apaga respostas, eventos e leads deste quiz"
           >
-            <Trash2 className="h-4 w-4" /> Resetar dados
+            <Trash2 className="h-4 w-4" /> {resetando ? 'Apagando…' : 'Resetar dados'}
           </Button>
+          )}
         </div>
       </div>
 

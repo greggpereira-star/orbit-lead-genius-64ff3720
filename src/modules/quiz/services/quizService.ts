@@ -1067,38 +1067,18 @@ export const quizService = {
    * Existe para o funil que foi testado antes de ir ao ar: os números do teste
    * contaminam a análise e não há como separá-los depois. Não toca no esquema
    * nem nas versões — o funil continua igual, só sem histórico.
+   *
+   * Roda no banco, numa transação só: apaga tudo ou nada, e devolve a contagem
+   * do que saiu de fato. Falhou, lança o erro.
    */
   async resetarDados(
     quizId: string,
   ): Promise<{ submissoes: number; eventos: number; leads: number }> {
-    // Contado antes de apagar, para o aviso dizer o que de fato saiu.
-    const [subs, evs, lds] = await Promise.all([
-      supabase
-        .from("quiz_submissions")
-        .select("id", { count: "exact", head: true })
-        .eq("quiz_id", quizId),
-      supabase
-        .from("quiz_events")
-        .select("id", { count: "exact", head: true })
-        .eq("quiz_id", quizId),
-      supabase
-        .from("leads")
-        .select("id", { count: "exact", head: true })
-        .eq("quiz_id" as never, quizId),
-    ]);
-    const antes = {
-      submissoes: subs.count ?? 0,
-      eventos: evs.count ?? 0,
-      leads: lds.count ?? 0,
-    };
-    // Leads primeiro: as submissões apontam para eles.
-    await supabase
-      .from("leads")
-      .delete()
-      .eq("quiz_id" as never, quizId);
-    await supabase.from("quiz_events").delete().eq("quiz_id", quizId);
-    await supabase.from("quiz_submissions").delete().eq("quiz_id", quizId);
-    return antes;
+    const { data, error } = await (supabase as any).rpc("resetar_dados_do_quiz", {
+      p_quiz_id: quizId,
+    });
+    if (error) throw error;
+    return data as { submissoes: number; eventos: number; leads: number };
   },
 
   /** Eventos e submissões crus para as métricas avançadas da Performance. */
