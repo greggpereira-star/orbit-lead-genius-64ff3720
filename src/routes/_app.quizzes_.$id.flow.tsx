@@ -249,7 +249,7 @@ function QuizFlowPage() {
       </header>
 
       <EditLockBanner trava={trava} />
-      <div className="flex-1">
+      <div className="min-h-0 flex-1">
         {loading ? (
           <div className="flex items-center justify-center h-full">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

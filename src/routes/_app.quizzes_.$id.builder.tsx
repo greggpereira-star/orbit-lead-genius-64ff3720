@@ -63,13 +63,15 @@ import {
 import { EditLockBanner } from "@/modules/quiz/components/EditLockBanner";
 import { QuizPreview } from "@/modules/quiz/components/QuizPreview";
 import { QuizInspector } from "@/modules/quiz/components/QuizInspector";
+import { BarraDoEditor } from "@/modules/quiz/components/BarraDoEditor";
+import { useTelaEstreita } from "@/hooks/use-tela-estreita";
 import { TutorialGuiado } from "@/modules/quiz/components/TutorialGuiado";
 import { filtrarBlocos, normalizar } from "@/modules/quiz/lib/buscaDeBlocos";
 import { resumirEtapa } from "@/modules/quiz/lib/trilhaDeEtapas";
 import { useTutorial, PASSOS_DO_CONSTRUTOR } from "@/modules/quiz/hooks/useTutorial";
 import { AccessRulesDialog } from "@/modules/quiz/components/AccessRulesDialog";
 import { QuizSettingsDialog } from "@/modules/quiz/components/QuizSettingsDialog";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   Accordion,
   AccordionContent,
@@ -132,7 +134,8 @@ function QuizBuilderPage() {
   const [saveError, setSaveError] = useState(false);
   const [accessRulesOpen, setAccessRulesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [mobilePanel, setMobilePanel] = useState<"blocks" | "inspector" | null>(null);
+  const [mobilePanel, setMobilePanel] = useState<"blocks" | "steps" | "inspector" | null>(null);
+  const celular = useTelaEstreita();
   const [isDesktop, setIsDesktop] = useState(true);
   const [autosave, setAutosave] = useState(true);
   const [publishing, setPublishing] = useState(false);
@@ -440,6 +443,25 @@ function QuizBuilderPage() {
           }),
       },
     });
+  };
+
+  /* Mover por botão, para o toque: troca o bloco escolhido com o vizinho DENTRO da etapa. */
+  const etapaDoBloco = activeBlockId ? steps.find((s) => s.blockIds.includes(activeBlockId)) : undefined;
+  const posicaoDoBloco = etapaDoBloco && activeBlockId ? etapaDoBloco.blockIds.indexOf(activeBlockId) : -1;
+  const moverBloco = (delta: -1 | 1) => {
+    if (!etapaDoBloco) return;
+    const etapaId = etapaDoBloco.id;
+    applySteps((prev) =>
+      getSteps(prev, { keepEmpty: true }).map((s) => {
+        if (s.id !== etapaId) return s;
+        const ids = Array.from(s.blockIds);
+        const de = ids.indexOf(activeBlockId!);
+        const para = de + delta;
+        if (de < 0 || para < 0 || para >= ids.length) return s;
+        [ids[de], ids[para]] = [ids[para], ids[de]];
+        return { ...s, blockIds: ids };
+      }),
+    );
   };
 
   const patchBlock = (patch: Partial<QuizBlock>) => {
@@ -1015,7 +1037,7 @@ function QuizBuilderPage() {
 
   const PainelBlocos = (
     <div className="p-3 border-b">
-      <h3 className="font-bold text-sm mb-2">Blocos</h3>
+      <h3 className="font-bold text-sm mb-2 max-lg:sr-only">Blocos</h3>
       {/* Dizer ONDE o bloco vai cair é metade do conserto: antes cada clique
             criava uma etapa nova e não havia como saber (nem escolher) o
             destino. Clicar aqui leva à etapa alvo na lista abaixo. */}
@@ -1065,7 +1087,9 @@ function QuizBuilderPage() {
       <p className="text-[11px] text-muted-foreground mb-3">
         {buscando
           ? `${achados} bloco${achados === 1 ? "" : "s"} para "${buscaDeBloco.trim()}"`
-          : "Arraste até o canvas ou clique para adicionar"}
+          : isDesktop
+            ? "Arraste até o canvas ou clique para adicionar"
+            : "Toque num bloco para adicionar"}
       </p>
       <div data-tutorial="componentes">
         <Droppable droppableId="palette" isDropDisabled>
@@ -1134,8 +1158,8 @@ function QuizBuilderPage() {
 
   const PainelEtapas = (
     <div className="p-3" data-tutorial="etapas">
-      <div className="flex items-center justify-between mb-1">
-        <h3 className="font-bold text-sm">Etapas ({steps.length})</h3>
+      <div className="flex items-center justify-between mb-1 max-lg:justify-end">
+        <h3 className="font-bold text-sm max-lg:sr-only">Etapas ({steps.length})</h3>
         <button
           onClick={() => navigate({ to: "/quizzes/$id/design", params: { id } })}
           className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
@@ -1485,7 +1509,9 @@ function QuizBuilderPage() {
    * chegar na etapa 17 era preciso passar por cinquenta blocos de paleta.
    * Três assuntos diferentes empilhados num scroll só não é organização, é
    * ordem de chegada. */
-  const BlocksPalette = (
+  const paleta = (comEtapas: boolean) => {
+    const aba = !comEtapas && abaEsquerda === "etapas" ? "blocos" : abaEsquerda;
+    return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 gap-0.5 border-b bg-muted/30 p-1">
         {(
@@ -1494,14 +1520,16 @@ function QuizBuilderPage() {
             ["modelos", "Modelos", null],
             ["etapas", "Etapas", steps.length],
           ] as const
-        ).map(([chave, rotulo, contagem]) => (
+        )
+          .filter(([chave]) => comEtapas || chave !== "etapas")
+          .map(([chave, rotulo, contagem]) => (
           <button
             key={chave}
             type="button"
             onClick={() => setAbaEsquerda(chave)}
-            aria-current={abaEsquerda === chave}
-            className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
-              abaEsquerda === chave
+            aria-current={aba === chave}
+            className={`flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1.5 max-lg:min-h-11 max-lg:text-sm text-xs font-semibold transition-colors ${
+              aba === chave
                 ? "bg-card text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             }`}
@@ -1516,12 +1544,13 @@ function QuizBuilderPage() {
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {abaEsquerda === "blocos" && PainelBlocos}
-        {abaEsquerda === "modelos" && PainelModelos}
-        {abaEsquerda === "etapas" && PainelEtapas}
+        {aba === "blocos" && PainelBlocos}
+        {aba === "modelos" && PainelModelos}
+        {aba === "etapas" && PainelEtapas}
       </div>
     </div>
-  );
+    );
+  };
 
   return createPortal(
     <DragDropContext onDragEnd={handleDragEnd}>
@@ -1552,8 +1581,7 @@ function QuizBuilderPage() {
               </Link>
             </Button>
             <div className="min-w-0 border-l pl-2 sm:pl-3">
-              {/* Em 390px sobravam duas letras do nome ao lado dos botões. */}
-              <h1 className="truncate text-sm font-bold leading-none max-sm:sr-only">{quiz?.name ?? "Quiz"}</h1>
+              <h1 className="truncate text-sm font-bold leading-tight">{quiz?.name ?? "Quiz"}</h1>
               {/* O subtítulo era a palavra "Builder" — informação que a pessoa
                   já tem, ocupando a linha onde cabe o que ela não tem. */}
               <p className="mt-0.5 truncate text-[11px] leading-none text-muted-foreground">
@@ -1603,26 +1631,49 @@ function QuizBuilderPage() {
             ))}
           </div>
 
-          <div className="flex flex-1 items-center justify-end gap-1 sm:gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              className="px-2 lg:hidden"
-              onClick={() => setMobilePanel("blocks")}
-              aria-label="Blocos"
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="px-2 lg:hidden"
-              onClick={() => setMobilePanel("inspector")}
-              aria-label="Editar / Design"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-            </Button>
+          <div className="flex flex-1 items-center justify-end gap-1 max-lg:flex-none sm:gap-1.5">
+            {/* Celular e tablet: o que não é montar nem publicar mora num menu só. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-11 w-11 lg:hidden" aria-label="Menu do quiz">
+                  <MoreHorizontal className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[70dvh] w-64 overflow-y-auto [&_[role^=menuitem]]:min-h-11">
+                <DropdownMenuItem onClick={() => handleSave()} disabled={saving || !dirty}>
+                  <Save className="mr-2 h-4 w-4" /> {dirty ? "Salvar agora" : "Tudo salvo"}
+                </DropdownMenuItem>
+                <DropdownMenuCheckboxItem checked={autosave} onCheckedChange={setAutosave}>
+                  Salvamento automático
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+                  <Settings className="mr-2 h-4 w-4" /> Configurações
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setAccessRulesOpen(true)}>
+                  <ShieldCheck className="mr-2 h-4 w-4" /> Regras de acesso
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate({ to: "/quizzes/$id/results", params: { id } })}>
+                  <Trophy className="mr-2 h-4 w-4" /> Resultados
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Acompanhar</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => navigate({ to: "/quizzes/$id/insights", params: { id } })}>
+                  <Sparkles className="mr-2 h-4 w-4" /> Análise
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate({ to: "/quizzes/$id/responses", params: { id } })}>
+                  <ClipboardList className="mr-2 h-4 w-4" /> Respostas
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate({ to: "/quizzes/$id/leads", params: { id } })}>
+                  <Users className="mr-2 h-4 w-4" /> Leads
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate({ to: "/quizzes/$id/performance", params: { id } })}>
+                  <TrendingUp className="mr-2 h-4 w-4" /> Performance
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
+            <div className="contents max-lg:hidden">
             {/* Os cinco destinos que antes eram cinco botões. Nenhum deles é
                 usado enquanto se monta a tela: são para DEPOIS, quando o quiz
                 já está no ar. Não competem com Publicar. */}
@@ -1726,6 +1777,7 @@ function QuizBuilderPage() {
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               <span className="hidden sm:inline">Salvar</span>
             </Button>
+            </div>
 
             {/* A ÚNICA coisa com acento na barra. Quando há rascunho fora do ar,
                 publicar as mudanças é a ação; senão, é pôr o quiz no ar. Dois
@@ -1743,7 +1795,7 @@ function QuizBuilderPage() {
                 ) : (
                   <UploadCloud className="h-4 w-4" />
                 )}
-                <span className="hidden sm:inline">Publicar</span>
+                <span className="hidden max-lg:inline sm:inline">Publicar</span>
               </Button>
             ) : (
               <Button
@@ -1763,7 +1815,7 @@ function QuizBuilderPage() {
                 ) : (
                   <Rocket className="h-4 w-4" />
                 )}
-                <span className="hidden sm:inline">
+                <span className="hidden max-lg:inline sm:inline">
                   {quiz?.status === "published" ? "No ar" : "Publicar"}
                 </span>
               </Button>
@@ -1784,7 +1836,7 @@ function QuizBuilderPage() {
         {/* 3-column layout on desktop, single column + drawers on mobile/tablet */}
         <div className="flex-1 flex overflow-hidden">
           <aside className="hidden w-72 shrink-0 overflow-hidden border-r bg-card lg:block">
-            {isDesktop && BlocksPalette}
+            {isDesktop && paleta(true)}
           </aside>
 
           <main className="flex-1 overflow-hidden" data-tutorial="canvas">
@@ -1792,12 +1844,21 @@ function QuizBuilderPage() {
               schema={schema}
               activeBlockId={activeBlockId}
               onSelectBlock={(blockId) => {
+                // No toque, o primeiro escolhe (e mostra mover e excluir); o segundo abre a edição.
+                if (!isDesktop && blockId !== activeBlockId) {
+                  setActiveBlockId(blockId);
+                  const etapa = steps.find((s) => s.blockIds.includes(blockId));
+                  if (etapa) setActiveStepId(etapa.id);
+                  return;
+                }
                 setActiveBlockId(blockId);
                 setMobilePanel("inspector");
               }}
               onDeleteBlock={(blockId) => deleteBlock(blockId)}
               onDeleteStep={deleteStep}
-              device={device}
+              device={celular ? "mobile" : device}
+              compacto={!isDesktop}
+              onAbrirEtapas={() => setMobilePanel("steps")}
               onRequestAddBlock={!isDesktop ? () => setMobilePanel("blocks") : undefined}
               /* Canvas e painel olham pra mesma etapa: selecionar um bloco na
                lista traz o canvas junto, e navegar no canvas muda o destino
@@ -1837,49 +1898,88 @@ function QuizBuilderPage() {
           />
         </div>
 
-        {/* Mobile/tablet drawers */}
-        <Sheet
-          open={!isDesktop && mobilePanel === "blocks"}
-          onOpenChange={(open) => !open && setMobilePanel(null)}
-        >
-          <SheetContent side="left" className="w-[88vw] max-w-sm p-0 overflow-y-auto lg:hidden">
-            <SheetHeader className="sr-only">
-              <SheetTitle>Blocos do quiz</SheetTitle>
-            </SheetHeader>
-            {BlocksPalette}
-          </SheetContent>
-        </Sheet>
+        {!isDesktop && (
+          <BarraDoEditor
+            bloco={
+              activeBlock
+                ? {
+                    nome:
+                      activeBlock.title ||
+                      activeBlock.resultTitle ||
+                      BLOCK_LIBRARY.find((d) => d.type === activeBlock.type)?.label ||
+                      activeBlock.type,
+                  }
+                : null
+            }
+            onEditar={() => setMobilePanel("inspector")}
+            onSubir={posicaoDoBloco > 0 ? () => moverBloco(-1) : undefined}
+            onDescer={
+              etapaDoBloco && posicaoDoBloco >= 0 && posicaoDoBloco < etapaDoBloco.blockIds.length - 1
+                ? () => moverBloco(1)
+                : undefined
+            }
+            onExcluir={() => deleteBlock()}
+            onSoltar={() => setActiveBlockId(null)}
+            onEtapas={() => setMobilePanel("steps")}
+            onNovoBloco={() => setMobilePanel("blocks")}
+            onFluxo={() => navigate({ to: "/quizzes/$id/flow", params: { id } })}
+            onDesign={() => navigate({ to: "/quizzes/$id/design", params: { id } })}
+            onPrevia={() => navigate({ to: "/quizzes/$id/preview", params: { id } })}
+          />
+        )}
 
-        <Sheet
-          open={!isDesktop && mobilePanel === "inspector"}
-          onOpenChange={(open) => !open && setMobilePanel(null)}
-        >
-          <SheetContent side="right" className="w-[88vw] max-w-sm p-0 overflow-y-auto lg:hidden">
-            <SheetHeader className="sr-only">
-              <SheetTitle>{activeBlock ? "Editar bloco" : "Design do quiz"}</SheetTitle>
-            </SheetHeader>
-            <QuizInspector
-              quizId={id}
-              block={activeBlock}
-              blocks={schema.blocks}
-              steps={steps}
-              design={schema.design}
-              onChangeBlock={patchBlock}
-              onDeleteBlock={() => deleteBlock()}
-              onChangeDesign={(patch) =>
-                updateSchema((prev) => ({ ...prev, design: { ...prev.design, ...patch } }))
-              }
-              onMoveBlockIntoContainer={moveBlockIntoContainer}
-              onRemoveChildFromContainer={removeChildFromContainer}
-              onReorderContainerChildren={reorderContainerChildren}
-              onAddChildToContainer={addChildToContainer}
-              onDeleteChildBlock={deleteBlock}
-              onSelectBlock={(blockId) => setActiveBlockId(blockId)}
-              dndScope="mobile"
-              className="w-full"
-            />
-          </SheetContent>
-        </Sheet>
+        {/* Folhas do celular e do tablet: sobem do rodapé. */}
+        {(
+          [
+            ["blocks", "Adicionar bloco"],
+            ["steps", `Etapas (${steps.length})`],
+            ["inspector", activeBlock ? "Editar bloco" : "Design do quiz"],
+          ] as const
+        ).map(([painel, titulo]) => (
+          <Sheet
+            key={painel}
+            open={!isDesktop && mobilePanel === painel}
+            onOpenChange={(open) => !open && setMobilePanel(null)}
+          >
+            <SheetContent
+              side="bottom"
+              className="folha-do-editor flex h-[89dvh] flex-col gap-0 rounded-t-[21px] p-0 lg:hidden [&>button]:hidden"
+              aria-describedby={undefined}
+            >
+              {/* Título e "Concluído" numa linha própria: o X padrão caía em cima das abas. */}
+              <div className="flex shrink-0 items-center gap-[13px] border-b py-1.5 pl-4 pr-2">
+                <SheetTitle className="min-w-0 flex-1 truncate text-[18px] leading-[23px]">{titulo}</SheetTitle>
+                <Button variant="ghost" className="h-11 font-semibold text-primary" onClick={() => setMobilePanel(null)}>
+                  Concluído
+                </Button>
+              </div>
+              {painel === "blocks" && <div className="min-h-0 flex-1">{paleta(false)}</div>}
+              {painel === "steps" && <div className="min-h-0 flex-1 overflow-y-auto">{PainelEtapas}</div>}
+              {painel === "inspector" && (
+              <QuizInspector
+                quizId={id}
+                block={activeBlock}
+                blocks={schema.blocks}
+                steps={steps}
+                design={schema.design}
+                onChangeBlock={patchBlock}
+                onDeleteBlock={() => deleteBlock()}
+                onChangeDesign={(patch) =>
+                  updateSchema((prev) => ({ ...prev, design: { ...prev.design, ...patch } }))
+                }
+                onMoveBlockIntoContainer={moveBlockIntoContainer}
+                onRemoveChildFromContainer={removeChildFromContainer}
+                onReorderContainerChildren={reorderContainerChildren}
+                onAddChildToContainer={addChildToContainer}
+                onDeleteChildBlock={deleteBlock}
+                onSelectBlock={(blockId) => setActiveBlockId(blockId)}
+                dndScope="mobile"
+                className="min-h-0 w-full flex-1 overflow-y-auto"
+              />
+              )}
+            </SheetContent>
+          </Sheet>
+        ))}
 
         <AccessRulesDialog quizId={id} open={accessRulesOpen} onOpenChange={setAccessRulesOpen} />
 

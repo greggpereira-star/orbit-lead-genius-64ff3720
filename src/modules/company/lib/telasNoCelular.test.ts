@@ -81,3 +81,34 @@ describe("casca de aplicativo no celular", () => {
     expect(bloco).not.toMatch(/^\s*(input|button|h1|main)\s*[,{]/m);
   });
 });
+
+describe("construtor de quiz no celular", () => {
+  const ler = (a: string) => readFileSync(a, "utf8");
+  const construtor = ler("src/routes/_app.quizzes_.$id.builder.tsx");
+  it("tem barra de ações embaixo, com mover e excluir o bloco escolhido", () => {
+    expect(construtor).toContain("<BarraDoEditor");
+    expect(construtor).toContain("moverBloco(-1)");
+    expect(construtor).toContain("moverBloco(1)");
+  });
+  it("o primeiro toque escolhe o bloco; só o segundo abre a edição", () => {
+    expect(construtor).toContain("if (!isDesktop && blockId !== activeBlockId)");
+  });
+  it("as folhas sobem do rodapé e têm Concluído no lugar do X sobre as abas", () => {
+    expect(construtor).toContain('side="bottom"');
+    expect(construtor).toContain("[&>button]:hidden");
+    expect(construtor).toContain("Concluído");
+  });
+  it("o menu do celular alcança o que saiu do topo", () => {
+    const menu = construtor.slice(construtor.indexOf('aria-label="Menu do quiz"'), construtor.indexOf('<div className="contents max-lg:hidden">'));
+    for (const destino of ["Configurações", "Regras de acesso", "Resultados", "Análise", "Respostas", "Leads", "Performance", "Salvamento automático"]) {
+      expect(menu).toContain(destino);
+    }
+  });
+  it("o fluxo no celular é uma lista que usa os mesmos diálogos de salto do diagrama", () => {
+    const fluxo = ler("src/modules/quiz/components/QuizFlowView.tsx");
+    const celular = fluxo.slice(fluxo.indexOf("function FluxoNoCelular"));
+    for (const peca of ["<MapaDoQuiz", "<DialogoDeSalto", "<DialogoDeSaltoNovo", "onEditarSalto?.(", "onCriarSalto?.("]) {
+      expect(celular).toContain(peca);
+    }
+  });
+});

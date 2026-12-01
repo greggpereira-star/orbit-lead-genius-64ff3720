@@ -536,3 +536,11 @@
 
 /* O campo da busca já é a caixa inteira: o contorno global desenhava uma segunda caixa dentro dela. */
 [cmdk-input]:focus-visible { outline: none; }
+
+/* Folhas do construtor de quiz no celular e no tablet: controles com altura de toque.
+   Chaves e caixas de marcar ficam de fora, para não deformarem. */
+@media (max-width: 1023px) {
+  .folha-do-editor :is(button, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])):not([role="switch"], [role="checkbox"]) {
+    min-height: 40px;
+  }
+}

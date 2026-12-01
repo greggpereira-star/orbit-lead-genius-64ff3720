@@ -39,6 +39,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BLOCK_LIBRARY } from "../blocks-library";
+import { MapaDoQuiz } from "./MapaDoQuiz";
+import { useTelaEstreita } from "@/hooks/use-tela-estreita";
 import { getSteps, findStepIndexForBlock } from "../lib/steps";
 import type { BlockLogicOp, QuizBlock, QuizDesign, QuizSchema, QuizStep } from "../types";
 import {
@@ -843,7 +845,15 @@ function DialogoDeSaltoNovo({
   );
 }
 
-function FlowCanvas({ schema, actions }: { schema: QuizSchema; actions: QuizFlowActions }) {
+function FlowCanvas({
+  schema,
+  actions,
+  compacto = false,
+}: {
+  schema: QuizSchema;
+  actions: QuizFlowActions;
+  compacto?: boolean;
+}) {
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const fullActions = useMemo<QuizFlowActions>(
     () => ({ ...actions, onSelectStep: (stepId) => setSelectedStepId(stepId) }),
@@ -937,19 +947,23 @@ function FlowCanvas({ schema, actions }: { schema: QuizSchema; actions: QuizFlow
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
+        // No celular o funil inteiro ficaria ilegível: abre na primeira etapa.
+        fitViewOptions={compacto && initialNodes[0] ? { nodes: [{ id: initialNodes[0].id }], padding: 0.08 } : undefined}
         minZoom={0.1}
         maxZoom={1.5}
         proOptions={{ hideAttribution: true }}
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1} className="opacity-40" />
         <Controls showInteractive={false} />
-        <MiniMap
-          pannable
-          zoomable
-          className="!bg-card !border !rounded-lg"
-          nodeColor="var(--primary)"
-          maskColor="rgba(0,0,0,0.06)"
-        />
+        {!compacto && (
+          <MiniMap
+            pannable
+            zoomable
+            className="!bg-card !border !rounded-lg"
+            nodeColor="var(--primary)"
+            maskColor="rgba(0,0,0,0.06)"
+          />
+        )}
       </ReactFlow>
 
       {saltoNovo &&
@@ -1036,9 +1050,89 @@ function FlowCanvas({ schema, actions }: { schema: QuizSchema; actions: QuizFlow
 }
 
 export function QuizFlowView({ schema, ...actions }: { schema: QuizSchema } & QuizFlowActions) {
+  const celular = useTelaEstreita();
+  if (celular) return <FluxoNoCelular schema={schema} actions={actions} />;
   return (
     <ReactFlowProvider>
       <FlowCanvas schema={schema} actions={actions} />
     </ReactFlowProvider>
+  );
+}
+
+/**
+ * Celular: o fluxo em lista, com o diagrama a um toque.
+ *
+ * Os diálogos de salto são os mesmos do diagrama, para as duas vistas gravarem do mesmo jeito.
+ */
+function FluxoNoCelular({ schema, actions }: { schema: QuizSchema; actions: QuizFlowActions }) {
+  const [vista, setVista] = useState<"lista" | "diagrama">("lista");
+  const [saltoEmEdicao, setSaltoEmEdicao] = useState<OrigemDoSalto | null>(null);
+  const [saltoNovo, setSaltoNovo] = useState<{ de: string; para: string } | null>(null);
+  const steps = useMemo(() => getSteps(schema, { keepEmpty: true }), [schema]);
+  const de = steps.find((s) => s.id === saltoNovo?.de);
+  const para = steps.find((s) => s.id === saltoNovo?.para);
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-[var(--superficie-tonal)]">
+      <div role="group" aria-label="Vista do fluxo" className="mx-[13px] mt-2 grid shrink-0 grid-cols-2 gap-1 rounded-[13px] bg-muted p-1">
+        {(["lista", "diagrama"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={vista === v}
+            onClick={() => setVista(v)}
+            className={`h-11 rounded-[10px] text-sm font-medium ${vista === v ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}
+          >
+            {v === "lista" ? "Lista" : "Diagrama"}
+          </button>
+        ))}
+      </div>
+
+      {vista === "lista" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+          <MapaDoQuiz
+            schema={schema}
+            onRenameStep={actions.onRenameStep}
+            onDeleteStep={actions.onDeleteStep}
+            onToggleGoal={actions.onToggleGoal}
+            onInsertStepAfter={actions.onInsertStepAfter}
+            onAbrirSalto={setSaltoEmEdicao}
+            onNovoSalto={(origem, destino) => setSaltoNovo({ de: origem, para: destino })}
+          />
+        </div>
+      ) : (
+        <div className="mt-2 min-h-0 flex-1 bg-background">
+          <ReactFlowProvider>
+            <FlowCanvas schema={schema} actions={actions} compacto />
+          </ReactFlowProvider>
+        </div>
+      )}
+
+      {saltoNovo && de && para && (
+        <DialogoDeSaltoNovo
+          etapaDeOrigem={de}
+          etapaDeDestino={para}
+          schema={schema}
+          steps={steps}
+          onFechar={() => setSaltoNovo(null)}
+          onCriar={(novo) => {
+            actions.onCriarSalto?.(novo);
+            setSaltoNovo(null);
+          }}
+        />
+      )}
+      {saltoEmEdicao && (
+        <DialogoDeSalto
+          origem={saltoEmEdicao}
+          schema={schema}
+          steps={steps}
+          onFechar={() => setSaltoEmEdicao(null)}
+          onSalvar={(mudanca) => {
+            actions.onEditarSalto?.(saltoEmEdicao, mudanca);
+            setSaltoEmEdicao(null);
+          }}
+        />
+      )}
+    </div>
   );
 }

@@ -20,6 +20,7 @@ import type { QuizBlock, QuizDesign, QuizSchema } from "../types";
 import { getSteps } from "../lib/steps";
 import { designDaEtapa } from "../lib/temaDoBloco";
 import { TrilhaDeEtapas } from "./TrilhaDeEtapas";
+import { NavegadorDeEtapa } from "./NavegadorDeEtapa";
 import { resumirEtapa } from "../lib/trilhaDeEtapas";
 import { DISPOSITIVOS, larguraQueCabe, mostrarDobra } from "../lib/dispositivoDoCanvas";
 import { BLOCK_LIBRARY } from "../blocks-library";
@@ -73,6 +74,9 @@ interface Props {
   // o estado vazio mostra um botão de "Adicionar bloco" em vez de mandar o usuário
   // "arrastar da paleta" (que não está visível).
   onRequestAddBlock?: () => void;
+  /** Celular e tablet: navegação de etapa em uma linha e prévia ocupando a largura. */
+  compacto?: boolean;
+  onAbrirEtapas?: () => void;
   /**
    * Etapa mostrada no canvas. O canvas exibe UMA etapa por vez, porque é isso
    * que o visitante vê: uma tela. Empilhar todas com um tracinho entre elas
@@ -99,6 +103,8 @@ export function QuizPreview({
   onDeleteStep,
   device = "desktop",
   onRequestAddBlock,
+  compacto = false,
+  onAbrirEtapas,
   currentStepId,
   onChangeStep,
   conversaoPorEtapa,
@@ -177,7 +183,11 @@ export function QuizPreview({
   useLayoutEffect(() => {
     const area = areaRef.current;
     if (!area) return;
-    const medir = () => setLarguraDaArea(area.clientWidth - 48);
+    // O recuo muda com o tamanho da tela: lê o que está valendo em vez de supor 24px por lado.
+    const medir = () => {
+      const s = getComputedStyle(area);
+      setLarguraDaArea(area.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight));
+    };
     medir();
     const obs = new ResizeObserver(medir);
     obs.observe(area);
@@ -218,16 +228,25 @@ export function QuizPreview({
       {/* Navegador de etapas: fica FORA do device-frame de propósito. Dentro
           dele, viraria parte da tela simulada e o usuário acharia que o
           visitante vê esses controles. */}
-      <TrilhaDeEtapas
-        etapas={etapasDaTrilha}
-        icones={iconesDaTrilha}
-        etapaAtualId={step?.id ?? null}
-        onEscolher={(id) => onChangeStep?.(id)}
-        onAdicionar={onAdicionarEtapa}
-        onExcluir={onDeleteStep}
-      />
+      {compacto ? (
+        <NavegadorDeEtapa
+          etapas={etapasDaTrilha}
+          etapaAtualId={step?.id ?? null}
+          onEscolher={(id) => onChangeStep?.(id)}
+          onAbrirLista={onAbrirEtapas}
+        />
+      ) : (
+        <TrilhaDeEtapas
+          etapas={etapasDaTrilha}
+          icones={iconesDaTrilha}
+          etapaAtualId={step?.id ?? null}
+          onEscolher={(id) => onChangeStep?.(id)}
+          onAdicionar={onAdicionarEtapa}
+          onExcluir={onDeleteStep}
+        />
+      )}
 
-      <div ref={areaRef} className="flex min-h-0 flex-1 overflow-auto p-6">
+      <div ref={areaRef} className="flex min-h-0 flex-1 overflow-auto p-6 max-lg:p-2">
         <div
           ref={molduraRef}
           // m-auto (não items-center/justify-center no pai) centraliza o device-frame
@@ -239,7 +258,7 @@ export function QuizPreview({
           style={{
             ...cssVars,
             width: viewportWidth,
-            minHeight: 640,
+            minHeight: compacto ? 560 : 640,
             background: design.background,
             color: design.text,
             fontFamily: design.fontBody,
@@ -262,7 +281,7 @@ export function QuizPreview({
                 <div
                   ref={dropProvided.innerRef}
                   {...dropProvided.droppableProps}
-                  className={`p-8 min-h-[200px] transition-colors ${dropSnapshot.isDraggingOver ? "bg-primary/5" : ""}`}
+                  className={`p-8 max-lg:px-3 max-lg:py-4 min-h-[200px] transition-colors ${dropSnapshot.isDraggingOver ? "bg-primary/5" : ""}`}
                 >
                   {blocks.length === 0 ? (
                     <div
@@ -303,9 +322,19 @@ export function QuizPreview({
                       <p className="text-sm" style={{ color: design.muted }}>
                         {step?.name || `Etapa ${stepIndex + 1}`} está vazia.
                       </p>
-                      <p className="mt-1 text-xs" style={{ color: design.muted }}>
-                        Escolha um bloco na paleta — ele entra nesta etapa.
-                      </p>
+                      {onRequestAddBlock ? (
+                        <button
+                          onClick={onRequestAddBlock}
+                          className="mt-[13px] inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold"
+                          style={{ background: design.primary, color: getContrastText(design.primary) }}
+                        >
+                          + Adicionar bloco
+                        </button>
+                      ) : (
+                        <p className="mt-1 text-xs" style={{ color: design.muted }}>
+                          Escolha um bloco na paleta — ele entra nesta etapa.
+                        </p>
+                      )}
                     </div>
                   ) : (
                     /* Mesma linha que o player: `flex-wrap` com todo bloco
@@ -352,7 +381,7 @@ export function QuizPreview({
                                     de folga, sem encostar no conteúdo. */}
                                 <div
                                   {...dragProvided.dragHandleProps}
-                                  className={`absolute -left-8 top-0 z-10 grid h-7 w-7 cursor-grab select-none place-items-center rounded-lg transition-opacity active:cursor-grabbing focus-visible:opacity-100 group-hover:opacity-100 ${
+                                  className={`max-lg:hidden absolute -left-8 top-0 z-10 grid h-7 w-7 cursor-grab select-none place-items-center rounded-lg transition-opacity active:cursor-grabbing focus-visible:opacity-100 group-hover:opacity-100 ${
                                     activeBlockId === b.id ? "opacity-100" : "opacity-0"
                                   }`}
                                   style={{ background: design.surface, color: design.muted }}
@@ -377,7 +406,7 @@ export function QuizPreview({
                                     }}
                                     title="Excluir bloco (Delete)"
                                     aria-label="Excluir este bloco"
-                                    className={`absolute -right-8 top-0 z-10 grid h-7 w-7 place-items-center rounded-lg border transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${
+                                    className={`max-lg:hidden absolute -right-8 top-0 z-10 grid h-7 w-7 place-items-center rounded-lg border transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ${
                                       activeBlockId === b.id ? "opacity-100" : "opacity-0"
                                     } border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground`}
                                   >
