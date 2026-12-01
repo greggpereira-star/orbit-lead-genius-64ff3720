@@ -44,6 +44,7 @@ export function QuizList({ onCreate, onUseTemplate }: Props) {
   const navigate = useNavigate();
   const [items, setItems] = useState<QuizFunnel[]>([]);
   const [resumos, setResumos] = useState<Record<string, ResumoDoCartao>>({});
+  const [semNumeros, setSemNumeros] = useState(false);
   const [loading, setLoading] = useState(true);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   /* Arquivado fica fora da lista por padrão — é para isso que serve arquivar.
@@ -60,9 +61,11 @@ export function QuizList({ onCreate, onUseTemplate }: Props) {
          abrindo e o aviso diz o que faltou, em vez de a página inteira cair. */
       try {
         setResumos(await quizService.getResumosDosCartoes(company.id, list));
+        setSemNumeros(false);
       } catch (e: unknown) {
         console.error("QuizList: resumos falharam", e);
         setResumos({});
+        setSemNumeros(true);
       }
     } catch (e: unknown) {
       const msg = getErrorMessage(e);
@@ -245,7 +248,7 @@ export function QuizList({ onCreate, onUseTemplate }: Props) {
                     : "Arquivado"}
               </Badge>
             </div>
-            <ResumoDoQuiz status={q.status} resumo={resumos[q.id]} />
+            <ResumoDoQuiz status={q.status} resumo={resumos[q.id]} falhou={semNumeros} />
             {/* O `stopPropagation` da linha cobre também o menu: o conteúdo dele é
               portal, mas o React faz o clique subir pela árvore dele, não pela do DOM. */}
             <div className="flex gap-2 mt-auto pt-1" onClick={(e) => e.stopPropagation()}>
@@ -332,14 +335,23 @@ export function QuizList({ onCreate, onUseTemplate }: Props) {
 export function ResumoDoQuiz({
   status,
   resumo,
+  falhou = false,
 }: {
   status: QuizFunnel["status"];
   resumo: ResumoDoCartao | undefined;
+  falhou?: boolean;
 }) {
   if (status === "draft") {
     return (
       <p className="mb-4 rounded-lg bg-muted/40 px-3 py-3 text-xs text-muted-foreground">
         Rascunho. Publique para começar a medir visitas e leads.
+      </p>
+    );
+  }
+  if (falhou) {
+    return (
+      <p className="mb-4 rounded-lg bg-destructive/10 px-3 py-3 text-xs text-destructive">
+        Não deu para ler os números agora. Recarregue a página.
       </p>
     );
   }

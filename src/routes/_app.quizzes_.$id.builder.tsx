@@ -158,9 +158,13 @@ function QuizBuilderPage() {
   >([]);
   useEffect(() => {
     let vivo = true;
-    quizService.getStepViewEvents(id, 30).then((e) => {
-      if (vivo) setEventosDeEtapa(e);
-    });
+    quizService
+      .getStepViewEvents(id, 30)
+      .then((e) => {
+        if (vivo) setEventosDeEtapa(e);
+      })
+      // Sem a leitura, as etapas ficam sem selo de conversão; montar o quiz não depende dele.
+      .catch((e) => console.warn("Falha ao ler eventos de etapa", e));
     return () => {
       vivo = false;
     };

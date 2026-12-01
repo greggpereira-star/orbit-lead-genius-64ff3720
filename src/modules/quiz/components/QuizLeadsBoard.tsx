@@ -34,20 +34,21 @@ interface Visitor {
   startedAt: string;
 }
 
-async function listVisitors(quizId: string): Promise<Visitor[]> {
-  const { data, error } = await supabase
+async function listVisitors(quizId: string): Promise<{ total: number; lista: Visitor[] }> {
+  const { data, error, count } = await supabase
     .from('quiz_submissions')
-    .select('id, status, started_at')
+    .select('id, status, started_at', { count: 'exact' })
     .eq('quiz_id', quizId)
     .is('lead_id', null)
     .order('started_at', { ascending: false })
     .limit(100);
   if (error) throw error;
-  return (data ?? []).map((s) => ({
+  const lista = (data ?? []).map((s) => ({
     id: s.id as string,
     status: s.status as string,
     startedAt: s.started_at as string,
   }));
+  return { total: count ?? lista.length, lista };
 }
 
 export function QuizLeadsBoard({ quizId, companyId }: Props) {
@@ -60,7 +61,8 @@ export function QuizLeadsBoard({ quizId, companyId }: Props) {
     enabled: Boolean(quizId),
   });
 
-  const visitors = visitorsQuery.data ?? [];
+  const visitors = visitorsQuery.data?.lista ?? [];
+  const totalDeVisitantes = visitorsQuery.data?.total ?? 0;
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['leads'] });
@@ -92,8 +94,8 @@ export function QuizLeadsBoard({ quizId, companyId }: Props) {
           selecting={selecting}
           onExitSelection={() => setSelecting(false)}
           leadingColumn={
-            <BoardColumn title="Visitantes" color="#94a3b8" count={visitors.length}>
-              <div className={boardBodyClass()} aria-label={`Visitantes, ${visitors.length}`}>
+            <BoardColumn title="Visitantes" color="#94a3b8" count={totalDeVisitantes}>
+              <div className={boardBodyClass()} aria-label={`Visitantes, ${totalDeVisitantes}`}>
                 {visitorsQuery.isLoading && (
                   <>
                     <Skeleton className="h-14 w-full rounded-xl" />
@@ -101,7 +103,15 @@ export function QuizLeadsBoard({ quizId, companyId }: Props) {
                   </>
                 )}
 
-                {!visitorsQuery.isLoading && visitors.length === 0 && (
+                {totalDeVisitantes > visitors.length && (
+                  <p className="text-center text-xs text-muted-foreground">
+                    Mostrando os {visitors.length} mais recentes de {totalDeVisitantes}.
+                  </p>
+                )}
+                {visitorsQuery.isError && (
+                  <p role="alert" className="text-center text-xs text-destructive">Não deu para ler os visitantes.</p>
+                )}
+                {!visitorsQuery.isLoading && !visitorsQuery.isError && visitors.length === 0 && (
                   <p className="flex flex-col items-center gap-1.5 px-2 py-6 text-center text-xs text-muted-foreground/70">
                     <Eye className="h-4 w-4 opacity-50" />
                     Ninguém respondeu sem deixar contato

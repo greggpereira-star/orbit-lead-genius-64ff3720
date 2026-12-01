@@ -10,56 +10,12 @@
 import { chaveDoCanal, rotuloDoCanalDeOrigem } from "@/modules/crm/lib/listaDeLeads";
 import type { LeadRow } from "@/modules/crm/services/leadService";
 import { contarVisitantes, taxaDeConclusao } from "@/modules/quiz/lib/contagemDeVisitantes";
+import { diaNoFuso, FUSO_PADRAO_DOS_NUMEROS, type Janela } from "@/lib/dias";
 
-export const FUSO_DO_INICIO = "America/Sao_Paulo";
-const DIA = 86_400_000;
+export { diaNoFuso, inicioDoDia, janelaDoPeriodo, somarDias, type Janela } from "@/lib/dias";
+export const FUSO_DO_INICIO = FUSO_PADRAO_DOS_NUMEROS;
+
 const MAIORES_ORIGENS = 5;
-
-export function diaNoFuso(quando: string | number | Date, fuso = FUSO_DO_INICIO): string {
-  // "en-CA" escreve a data como AAAA-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", { timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit" }).format(
-    new Date(quando),
-  );
-}
-
-export function somarDias(dia: string, n: number): string {
-  return new Date(Date.parse(`${dia}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10);
-}
-
-/** O instante (UTC) em que o dia começa naquele fuso. */
-export function inicioDoDia(dia: string, fuso = FUSO_DO_INICIO): Date {
-  const palpite = Date.parse(`${dia}T00:00:00Z`);
-  const partes = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: fuso, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(new Date(palpite)).map((p) => [p.type, p.value]),
-  );
-  const naParede = Date.UTC(+partes.year, +partes.month - 1, +partes.day, +partes.hour, +partes.minute, +partes.second);
-  return new Date(palpite - (naParede - palpite));
-}
-
-export interface Janela {
-  /** Os dias do período, do mais antigo a hoje. */
-  dias: string[];
-  desde: string;
-  anteriorDesde: string;
-  /** Mesmo ponto do dia que "agora", um período atrás. */
-  anteriorAte: string;
-}
-
-export function janelaDoPeriodo(agora: number, quantos: number, fuso = FUSO_DO_INICIO): Janela {
-  const hoje = diaNoFuso(agora, fuso);
-  const primeiro = somarDias(hoje, -(quantos - 1));
-  const desde = inicioDoDia(primeiro, fuso);
-  const anteriorDesde = inicioDoDia(somarDias(primeiro, -quantos), fuso);
-  return {
-    dias: Array.from({ length: quantos }, (_, i) => somarDias(primeiro, i)),
-    desde: desde.toISOString(),
-    anteriorDesde: anteriorDesde.toISOString(),
-    anteriorAte: new Date(anteriorDesde.getTime() + (agora - desde.getTime())).toISOString(),
-  };
-}
 
 export interface LeadDoInicio {
   id: string;

@@ -1,7 +1,7 @@
+import { FalhaDosNumeros } from "@/modules/quiz/components/FalhaDosNumeros";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -50,11 +50,13 @@ function QuizInsightsPage() {
     leadsCaptured: number;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [falhou, setFalhou] = useState(false);
   const [geradoEm, setGeradoEm] = useState<Date | null>(null);
 
   const carregar = async (silencioso = false) => {
     if (!silencioso) setLoading(true);
     try {
+      setFalhou(false);
       const [q, s, ev, m] = await Promise.all([
         quizService.getById(id),
         quizService.getLatestSchema(id),
@@ -68,7 +70,7 @@ function QuizInsightsPage() {
       setGeradoEm(new Date());
     } catch (e) {
       console.error("Erro ao carregar a análise", e);
-      toast.error("Não foi possível carregar a análise agora.");
+      setFalhou(true);
     } finally {
       setLoading(false);
     }
@@ -132,6 +134,10 @@ function QuizInsightsPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-6 p-5">
+          {falhou ? (
+            <FalhaDosNumeros aoTentar={() => void carregar()} />
+          ) : (
+          <>
           <Card className="flex flex-wrap items-center gap-4 p-5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
               <Sparkles className="h-5 w-5 text-primary" />
@@ -193,6 +199,8 @@ function QuizInsightsPage() {
                 ))}
               </ul>
             </Card>
+          )}
+          </>
           )}
         </div>
       </div>

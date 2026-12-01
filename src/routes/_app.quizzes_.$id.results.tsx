@@ -1,3 +1,4 @@
+import { FalhaDosNumeros } from "@/modules/quiz/components/FalhaDosNumeros";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -31,14 +32,19 @@ function QuizResultsPage() {
   const [tiers, setTiers] = useState<ScoreTier[]>([]);
   const [respostas, setRespostas] = useState<Array<{ score: number | null }>>([]);
   const [loading, setLoading] = useState(true);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     let vivo = true;
+    setFalhou(false);
+    setLoading(true);
     Promise.all([
       quizService.getById(id),
       quizService.getLatestSchema(id),
-      quizService.listSubmissions(id, 500),
+      // Todas: é daqui que sai a contagem de leads por faixa.
+      quizService.listSubmissions(id, Number.POSITIVE_INFINITY),
     ])
       .then(([q, s, subs]) => {
         if (!vivo) return;
@@ -47,14 +53,16 @@ function QuizResultsPage() {
         setTiers(((q?.settings?.score_tiers as ScoreTier[] | undefined) ?? []).slice());
         setRespostas(subs);
       })
-      .catch(() => toast.error("Não foi possível carregar os resultados."))
+      .catch(() => {
+        if (vivo) setFalhou(true);
+      })
       .finally(() => {
         if (vivo) setLoading(false);
       });
     return () => {
       vivo = false;
     };
-  }, [id]);
+  }, [id, tentativa]);
 
   /* O teto e o piso vêm do esquema, não de um número digitado: é a mesma conta
      que classifica o lead de verdade, então o que a tela mostra é o que vai
@@ -120,6 +128,19 @@ function QuizResultsPage() {
     (t, i) => i > 0 && t.minPercent === ordenadas[i - 1].minPercent,
   );
   const semZero = ordenadas.length > 0 && !ordenadas.some((t) => t.minPercent <= 0);
+
+  // Sem a leitura, não dá para editar: salvar por cima apagaria as faixas que não vieram.
+  if (falhou) {
+    return createPortal(
+      <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-[13px] bg-background p-[21px]">
+        <FalhaDosNumeros aoTentar={() => setTentativa((n) => n + 1)} />
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/quizzes/$id/builder" params={{ id }}>Voltar ao Builder</Link>
+        </Button>
+      </div>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <div className="fixed inset-0 z-40 flex flex-col bg-background">

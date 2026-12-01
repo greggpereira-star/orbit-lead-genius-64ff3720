@@ -1,3 +1,4 @@
+import { janelaDoPeriodo } from "@/lib/dias";
 import type { QuizStep } from "../types";
 import { contarVisitantes } from "./contagemDeVisitantes";
 import { calcularConversaoPorEtapa, MINIMO_PARA_NOTA, type FaixaConversao } from "./stepConversion";
@@ -54,8 +55,6 @@ export interface ResumoDoCartao {
   maiorPerda: { numero: number; nome: string; percentualQueSai: number; visitantes: number } | null;
 }
 
-const DIA = 86_400_000;
-
 /** Abaixo disto o período anterior não serve de régua: 1 → 3 visitas é "+200%". */
 export const MINIMO_PARA_VARIACAO = 8;
 
@@ -78,12 +77,14 @@ export function resumirParaCartao(params: {
   agora: number;
 }): ResumoDoCartao {
   const { eventos, submissoes, steps, agora } = params;
-  const corte = agora - 30 * DIA;
+  // Mesma janela do Início: 30 dias de calendário; o anterior vai até a mesma hora.
+  const janela = janelaDoPeriodo(agora, 30);
+  const corte = Date.parse(janela.desde);
 
   const atuais = eventos.filter((e) => new Date(e.created_at).getTime() >= corte);
   const anteriores = eventos.filter((e) => {
     const t = new Date(e.created_at).getTime();
-    return t < corte && t >= corte - 30 * DIA;
+    return t >= Date.parse(janela.anteriorDesde) && t < Date.parse(janela.anteriorAte);
   });
 
   const visitantes = contarVisitantes(atuais, "start");

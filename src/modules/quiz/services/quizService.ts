@@ -1,3 +1,5 @@
+import { lerTudo } from "@/lib/lerTudo";
+import { diaNoFuso, janelaDoPeriodo } from "@/lib/dias";
 import { supabase } from "@/integrations/supabase/client";
 import { aplicarCampo } from "../lib/camposDeSettings";
 import { estabilizarMidia } from "../lib/midiaEstavel";
@@ -1016,19 +1018,17 @@ export const quizService = {
     quizId: string,
     days = 30,
   ): Promise<{ block_id: string | null; session_id: string | null }[]> {
-    const since = new Date(Date.now() - days * 86400000).toISOString();
-    const { data, error } = await supabase
-      .from("quiz_events")
-      .select("block_id, session_id")
-      .eq("quiz_id", quizId)
-      .eq("event_type", "block_view")
-      .gte("created_at", since)
-      .limit(50000);
-    if (error) {
-      console.warn("Falha ao ler eventos de etapa", error);
-      return [];
-    }
-    return (data as { block_id: string | null; session_id: string | null }[] | null) ?? [];
+    const since = janelaDoPeriodo(Date.now(), days).desde;
+    return lerTudo<{ block_id: string | null; session_id: string | null }>((de, ate) =>
+      supabase
+        .from("quiz_events")
+        .select("block_id, session_id")
+        .eq("quiz_id", quizId)
+        .eq("event_type", "block_view")
+        .gte("created_at", since)
+        .order("id")
+        .range(de, ate),
+    );
   },
 
   /**
@@ -1040,16 +1040,18 @@ export const quizService = {
    * o motivo de exportar.
    */
   async getSubmissionsParaExport(quizId: string, days = 90) {
-    const since = new Date(Date.now() - days * 86400000).toISOString();
-    const { data, error } = await supabase
-      .from("quiz_submissions")
-      .select("created_at, status, score, temperature, answers, tracking")
-      .eq("quiz_id", quizId)
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(20000);
-    if (error) throw error;
-    return (data ?? []) as unknown as Array<{
+    const since = janelaDoPeriodo(Date.now(), days).desde;
+    const linhas = await lerTudo<unknown>((de, ate) =>
+      supabase
+        .from("quiz_submissions")
+        .select("created_at, status, score, temperature, answers, tracking")
+        .eq("quiz_id", quizId)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(de, ate),
+    );
+    return linhas as Array<{
       created_at: string;
       status: string | null;
       score: number | null;
@@ -1101,25 +1103,30 @@ export const quizService = {
 
   /** Eventos e submissões crus para as métricas avançadas da Performance. */
   async getDadosAvancados(quizId: string, days = 30) {
-    const since = new Date(Date.now() - days * 86400000).toISOString();
-    const [{ data: eventos }, { data: submissoes }] = await Promise.all([
-      supabase
-        .from("quiz_events")
-        .select("event_type, block_id, session_id, created_at")
-        .eq("quiz_id", quizId)
-        .gte("created_at", since)
-        .limit(50000),
-      supabase
-        .from("quiz_submissions")
-        .select("created_at, status, tracking")
-        .eq("quiz_id", quizId)
-        .gte("created_at", since)
-        .limit(5000),
+    const since = janelaDoPeriodo(Date.now(), days).desde;
+    const [eventos, submissoes] = await Promise.all([
+      lerTudo<unknown>((de, ate) =>
+        supabase
+          .from("quiz_events")
+          .select("event_type, block_id, session_id, created_at")
+          .eq("quiz_id", quizId)
+          .gte("created_at", since)
+          .order("id")
+          .range(de, ate),
+      ),
+      lerTudo<unknown>((de, ate) =>
+        supabase
+          .from("quiz_submissions")
+          .select("created_at, status, tracking")
+          .eq("quiz_id", quizId)
+          .gte("created_at", since)
+          .order("id")
+          .range(de, ate),
+      ),
     ]);
     return {
-      eventos: (eventos ?? []) as unknown as import("../lib/metricasAvancadas").EventoBruto[],
-      submissoes: (submissoes ??
-        []) as unknown as import("../lib/metricasAvancadas").SubmissaoBruta[],
+      eventos: eventos as import("../lib/metricasAvancadas").EventoBruto[],
+      submissoes: submissoes as import("../lib/metricasAvancadas").SubmissaoBruta[],
     };
   },
 
@@ -1142,31 +1149,40 @@ export const quizService = {
     audienceByBrowser: { browser: string; count: number }[];
     geoBreakdown: { country: string; count: number }[];
   }> {
-    const since = new Date(Date.now() - days * 86400000).toISOString();
+    const janela = janelaDoPeriodo(Date.now(), days);
+    const since = janela.desde;
 
-    const [{ data: events }, { data: subs }, schema] = await Promise.all([
-      supabase
-        .from("quiz_events")
-        /* `session_id` entra aqui porque visitante se conta por sessão, não
-           por evento — o `start` dispara a cada carregamento. */
-        .select("event_type, block_id, created_at, session_id")
-        .eq("quiz_id", quizId)
-        .gte("created_at", since),
-      supabase
-        .from("quiz_submissions")
-        .select("id, score, temperature, answers, status, created_at, tracking")
-        .eq("quiz_id", quizId)
-        .gte("created_at", since),
+    const [events, subs, schema] = await Promise.all([
+      lerTudo<unknown>((de, ate) =>
+        supabase
+          .from("quiz_events")
+          /* `session_id` entra aqui porque visitante se conta por sessão, não
+             por evento — o `start` dispara a cada carregamento. */
+          .select("event_type, block_id, created_at, session_id")
+          .eq("quiz_id", quizId)
+          .gte("created_at", since)
+          .order("id")
+          .range(de, ate),
+      ),
+      lerTudo<unknown>((de, ate) =>
+        supabase
+          .from("quiz_submissions")
+          .select("id, score, temperature, answers, status, created_at, tracking")
+          .eq("quiz_id", quizId)
+          .gte("created_at", since)
+          .order("id")
+          .range(de, ate),
+      ),
       this.getLatestSchema(quizId),
     ]);
 
-    const evs = (events ?? []) as Array<{
+    const evs = events as Array<{
       event_type: string;
       block_id: string | null;
       created_at: string;
       session_id: string | null;
     }>;
-    const subsData = (subs ?? []) as unknown as Array<{
+    const subsData = subs as Array<{
       score: number | null;
       temperature: string | null;
       answers: Record<string, unknown> | null;
@@ -1201,17 +1217,14 @@ export const quizService = {
     }
 
     const dayMap = new Map<string, { starts: number; completions: number }>();
-    for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
-      dayMap.set(d, { starts: 0, completions: 0 });
-    }
+    for (const d of janela.dias) dayMap.set(d, { starts: 0, completions: 0 });
     /* O gráfico por dia tinha a mesma contagem por evento. Uma sessão que
        atravessa a virada do dia aparece nos dois, o que está certo: ela
        visitou nos dois dias. O que não pode é aparecer duas vezes no MESMO
        dia. */
     const sessoesPorDia = new Map<string, { starts: Set<string>; completions: Set<string> }>();
     for (const e of evs) {
-      const d = e.created_at.slice(0, 10);
+      const d = diaNoFuso(e.created_at);
       const bucket = dayMap.get(d);
       if (!bucket) continue;
       if (e.event_type !== "start" && e.event_type !== "complete") continue;
@@ -1337,14 +1350,23 @@ export const quizService = {
       answers: Record<string, unknown> | null;
     }>
   > {
-    const { data, error } = await supabase
-      .from("quiz_submissions")
-      .select("id, answers, score, temperature, status, created_at")
-      .eq("quiz_id", quizId)
-      .order("created_at", { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    const rows = (data ?? []) as unknown as Array<{
+    // Sem limite informado (contagens por faixa), lê tudo; com limite, só as mais recentes.
+    const consulta = () =>
+      supabase
+        .from("quiz_submissions")
+        .select("id, answers, score, temperature, status, created_at")
+        .eq("quiz_id", quizId)
+        .order("created_at", { ascending: false })
+        .order("id");
+    let brutas: unknown[];
+    if (limit === Number.POSITIVE_INFINITY) {
+      brutas = await lerTudo<unknown>((de, ate) => consulta().range(de, ate));
+    } else {
+      const { data, error } = await consulta().limit(limit);
+      if (error) throw error;
+      brutas = data ?? [];
+    }
+    const rows = brutas as Array<{
       id: string;
       answers: Record<string, unknown> | null;
       score: number | null;
@@ -1443,38 +1465,37 @@ export const quizService = {
     funis: Pick<QuizFunnel, "id" | "published_version_id">[],
   ): Promise<Record<string, ResumoDoCartao>> {
     const agora = Date.now();
-    const desde30 = new Date(agora - 30 * 86400000).toISOString();
-    const desde60 = new Date(agora - 60 * 86400000).toISOString();
+    const janela = janelaDoPeriodo(agora, 30);
     const colunas = "quiz_id, event_type, block_id, session_id, created_at, payload";
+    const eventosDe = (tipo: string, desde: string) =>
+      lerTudo<unknown>((de, ate) =>
+        supabase
+          .from("quiz_events")
+          .select(colunas)
+          .eq("company_id", companyId)
+          .eq("event_type", tipo)
+          .gte("created_at", desde)
+          .order("id")
+          .range(de, ate),
+      );
 
+    // Qualquer falha interrompe: a lista avisa, em vez de mostrar quiz "sem visitas".
     const [inicios, etapas, subs] = await Promise.all([
-      supabase
-        .from("quiz_events")
-        .select(colunas)
-        .eq("company_id", companyId)
-        .eq("event_type", "start")
-        .gte("created_at", desde60)
-        .limit(20000),
-      supabase
-        .from("quiz_events")
-        .select(colunas)
-        .eq("company_id", companyId)
-        .eq("event_type", "block_view")
-        .gte("created_at", desde30)
-        .limit(50000),
-      supabase
-        .from("quiz_submissions")
-        .select("quiz_id, status, answers, created_at")
-        .eq("company_id", companyId)
-        .gte("created_at", desde30),
+      eventosDe("start", janela.anteriorDesde),
+      eventosDe("block_view", janela.desde),
+      lerTudo<unknown>((de, ate) =>
+        supabase
+          .from("quiz_submissions")
+          .select("quiz_id, status, answers, created_at")
+          .eq("company_id", companyId)
+          .gte("created_at", janela.desde)
+          .order("id")
+          .range(de, ate),
+      ),
     ]);
-    if (subs.error) throw subs.error;
-    if (inicios.error || etapas.error) {
-      console.warn("Resumo dos cartões: falha ao ler eventos", inicios.error ?? etapas.error);
-    }
 
-    const eventos = [...(inicios.data ?? []), ...(etapas.data ?? [])] as unknown as EventoDoCartao[];
-    const submissoes = (subs.data ?? []) as unknown as SubmissaoDoCartao[];
+    const eventos = [...inicios, ...etapas] as EventoDoCartao[];
+    const submissoes = subs as SubmissaoDoCartao[];
 
     const porQuiz = <T extends { quiz_id: string }>(lista: T[]) => {
       const m = new Map<string, T[]>();
@@ -1531,18 +1552,21 @@ export const quizService = {
       }>;
     }>
   > {
-    const since = new Date(Date.now() - days * 86400000).toISOString();
-    const [schema, { data: events, error }] = await Promise.all([
+    const since = janelaDoPeriodo(Date.now(), days).desde;
+    const [schema, events] = await Promise.all([
       this.getLatestSchema(quizId),
-      supabase
-        .from("quiz_events")
-        .select("event_type, block_id, payload, created_at")
-        .eq("quiz_id", quizId)
-        .in("event_type", ["block_view", "block_advance"])
-        .gte("created_at", since),
+      lerTudo<unknown>((de, ate) =>
+        supabase
+          .from("quiz_events")
+          .select("event_type, block_id, payload, created_at")
+          .eq("quiz_id", quizId)
+          .in("event_type", ["block_view", "block_advance"])
+          .gte("created_at", since)
+          .order("id")
+          .range(de, ate),
+      ),
     ]);
-    if (error) throw error;
-    const evs = (events ?? []) as Array<{
+    const evs = events as Array<{
       event_type: string;
       block_id: string | null;
       payload: Record<string, unknown> | null;

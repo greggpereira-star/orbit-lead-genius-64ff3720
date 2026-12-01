@@ -1,3 +1,4 @@
+import { FalhaDosNumeros } from "@/modules/quiz/components/FalhaDosNumeros";
 import { usePodeExportar } from '@/modules/permissoes/usePermissoes';
 import { createFileRoute, Link, useParams } from '@tanstack/react-router';
 import { Card } from '@/components/ui/card';
@@ -45,6 +46,8 @@ function QuizPerformancePage() {
   const [subs, setSubs] = useState<Submission[]>([]);
   const [abTests, setAbTests] = useState<AbTestStats>([]);
   const [loading, setLoading] = useState(true);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [promotingId, setPromotingId] = useState<string | null>(null);
   const [steps, setSteps] = useState<QuizStep[]>([]);
   const [eventosDeEtapa, setEventosDeEtapa] = useState<{ block_id: string | null; session_id: string | null }[]>([]);
@@ -64,6 +67,11 @@ function QuizPerformancePage() {
           setMetrics(m);
           setSubs(s);
           setAbTests(ab);
+          setFalhou(false);
+        })
+        .catch((e) => {
+          console.error('Falha ao ler as métricas do quiz', e);
+          if (!cancelled) setFalhou(true);
         })
         .finally(() => {
           if (!cancelled && showLoading) setLoading(false);
@@ -89,7 +97,7 @@ function QuizPerformancePage() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [id, days]);
+  }, [id, days, tentativa]);
 
   const handlePromote = async (blockId: string, variantId: string) => {
     if (!company?.id || !user?.id) return;
@@ -222,7 +230,10 @@ function QuizPerformancePage() {
         </div>
       </div>
 
-      {loading || !metrics ? (
+      {/* Com leitura anterior na tela, a falha da atualização vira só o aviso. */}
+      {falhou && !loading && <FalhaDosNumeros aoTentar={() => setTentativa((n) => n + 1)} />}
+
+      {falhou && !metrics ? null : loading || !metrics ? (
         <Card className="p-12 text-center text-sm text-muted-foreground">Carregando métricas…</Card>
       ) : (
         <>

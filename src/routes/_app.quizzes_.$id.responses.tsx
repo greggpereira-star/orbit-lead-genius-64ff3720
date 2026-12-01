@@ -1,3 +1,4 @@
+import { FalhaDosNumeros } from "@/modules/quiz/components/FalhaDosNumeros";
 import { usePodeExportar } from "@/modules/permissoes/usePermissoes";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -16,6 +17,9 @@ import {
   tituloDaColuna,
 } from "@/modules/quiz/lib/csvDeRespostas";
 import { midiaDaResposta } from "@/modules/crm/lib/midiaDaResposta";
+
+/** A lista mostra as mais recentes; a exportação traz todas dos últimos 90 dias. */
+const LIMITE_DA_LISTA = 500;
 
 export const Route = createFileRoute("/_app/quizzes_/$id/responses")({
   component: QuizResponsesPage,
@@ -45,6 +49,8 @@ function QuizResponsesPage() {
   const [quiz, setQuiz] = useState<QuizFunnel | null>(null);
   const [linhas, setLinhas] = useState<Resposta[]>([]);
   const [loading, setLoading] = useState(true);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [busca, setBusca] = useState("");
   const [so, setSo] = useState<"todas" | "completas" | "abandonadas">("todas");
   const [exportando, setExportando] = useState(false);
@@ -53,12 +59,14 @@ function QuizResponsesPage() {
 
   useEffect(() => {
     let vivo = true;
+    setFalhou(false);
+    setLoading(true);
     /* O schema entra no carregamento, e não só na exportação: é dele que saem
        os ENUNCIADOS das perguntas, e sem ele a resposta aberta seria uma lista
        de ids de bloco. */
     Promise.all([
       quizService.getById(id),
-      quizService.listSubmissions(id, 500),
+      quizService.listSubmissions(id, LIMITE_DA_LISTA),
       quizService.getLatestSchema(id).catch(() => null),
     ])
       .then(([q, s, sc]) => {
@@ -67,14 +75,16 @@ function QuizResponsesPage() {
         setLinhas(s);
         setSchema(sc);
       })
-      .catch(() => toast.error("Não foi possível carregar as respostas."))
+      .catch(() => {
+        if (vivo) setFalhou(true);
+      })
       .finally(() => {
         if (vivo) setLoading(false);
       });
     return () => {
       vivo = false;
     };
-  }, [id]);
+  }, [id, tentativa]);
 
   const filtradas = useMemo(() => {
     const t = busca.trim().toLowerCase();
@@ -170,6 +180,7 @@ function QuizResponsesPage() {
         ))}
         <span className="text-xs text-muted-foreground">
           {filtradas.length} de {linhas.length}
+          {linhas.length === LIMITE_DA_LISTA && " (as mais recentes)"}
         </span>
       </div>
 
@@ -181,7 +192,9 @@ function QuizResponsesPage() {
              causa. Publicado, o que falta é tráfego, e o link é o que a pessoa
              veio buscar. */
           <Card className="p-10 text-center">
-            {linhas.length === 0 ? (
+            {falhou ? (
+              <FalhaDosNumeros aoTentar={() => setTentativa((n) => n + 1)} />
+            ) : linhas.length === 0 ? (
               quiz?.status === "published" ? (
                 <>
                   <p className="text-sm font-semibold">Ainda não chegou nenhuma resposta.</p>
