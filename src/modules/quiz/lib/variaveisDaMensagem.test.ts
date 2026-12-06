@@ -77,8 +77,9 @@ describe("paridade com o servidor", () => {
     }
   });
 
-  it("e o servidor também espalha as variáveis de saída", () => {
+  it("e o servidor também espalha as variáveis de saída, montadas do lead gravado", () => {
     const rota = readFileSync("src/routes/api/public/quiz-completed.ts", "utf8");
-    expect(rota).toContain("...variaveisDoCorpo");
+    expect(rota).toContain("...variaveisDoLeadGravado");
+    expect(rota).toContain("variaveisDoLead(");
   });
 });

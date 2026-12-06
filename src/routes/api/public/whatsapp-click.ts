@@ -178,14 +178,17 @@ export const Route = createFileRoute('/api/public/whatsapp-click')({
             capi.ok ? 'capi_sent' : `capi_${capi.status}`,
             { lead_id: leadId, event_id: eventId, ms: Date.now() - t0, http: capi.httpStatus, error: capi.error });
 
+          /* A resposta é pública: nada que diga se este e-mail já é lead da
+             empresa (`leadId`) nem se a empresa tem o Pixel ligado (`capi`).
+             O widget só usa `whatsappUrl`. */
           return new Response(
-            JSON.stringify({ success: true, whatsappUrl: finalUrl, leadId, traceId, eventId, capi: capi.status }),
+            JSON.stringify({ success: true, whatsappUrl: finalUrl, traceId, eventId }),
             { status: 200, headers: { ...cors, 'content-type': 'application/json' } },
           );
         } catch (err) {
           log('error', traceId, 'persist_failed', { error: err instanceof Error ? err.message : String(err) });
           return new Response(
-            JSON.stringify({ success: true, whatsappUrl: finalUrl, leadId: null, traceId, degraded: true }),
+            JSON.stringify({ success: true, whatsappUrl: finalUrl, traceId, degraded: true }),
             { status: 200, headers: { ...cors, 'content-type': 'application/json' } },
           );
         }

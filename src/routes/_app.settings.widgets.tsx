@@ -75,9 +75,10 @@ function WidgetsSettings() {
   async function saveDomains(next: string[]) {
     if (!company?.id) return;
     setSavingDomains(true);
-    const { error } = await supabase.from('companies' as never).update({ chat_allowed_domains: next } as never).eq('id' as never, company.id as never);
+    // `.select('id')`: sem permissão o banco não dá erro, só não altera nenhuma linha.
+    const { data, error } = await supabase.from('companies' as never).update({ chat_allowed_domains: next } as never).eq('id' as never, company.id as never).select('id' as never);
     setSavingDomains(false);
-    if (error) { toast.error('Não foi possível salvar'); return; }
+    if (error || !data || (data as unknown[]).length === 0) { toast.error('Não foi possível salvar. Só dono e administrador alteram a empresa.'); return; }
     setAllowedDomains(next);
     toast.success('Domínios atualizados');
   }

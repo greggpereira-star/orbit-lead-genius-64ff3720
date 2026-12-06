@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { pontuacaoNoServidor } from '@/modules/quiz/lib/pontuacaoNoServidor';
 import { enviarAoCvCrmSeConfigurado } from '@/modules/cvcrm/lib/envioAoCvCrm';
-import { LIMITES_ENTRADA, limitarNome, limitarVariaveis, sessaoValida } from '@/modules/quiz/lib/entradaPublica';
+import { LIMITES_ENTRADA, sessaoValida, textoSeguroParaMensagem, variaveisDoLead } from '@/modules/quiz/lib/entradaPublica';
 import {
   CHAVE_WEBHOOK_ENVIADO, montarCorpoDoWebhook, submissaoElegivel, urlDeWebhookSegura,
   type SubmissaoGravada,
@@ -109,6 +109,17 @@ async function dispararWebhookDoQuiz(
     console.error(JSON.stringify({ scope: 'quiz-completed', msg: 'webhook_url_recusada', quiz_id: quizId }));
     return;
   }
+  /* `urlDeWebhookSegura` olha só o NOME do host. `127.0.0.1.nip.io` e
+     similares passavam; aqui o nome é resolvido e qualquer endereço interno
+     recusa o disparo. */
+  const { validarDestinoDeWebhook } = await import('@/lib/redeSegura.server');
+  const conferido = await validarDestinoDeWebhook(url);
+  if (!conferido.ok) {
+    console.error(JSON.stringify({
+      scope: 'quiz-completed', msg: 'webhook_destino_recusado', quiz_id: quizId, motivo: conferido.motivo,
+    }));
+    return;
+  }
   const { data } = await admin
     .from('quiz_submissions')
     .select('id, quiz_id, score, temperature, tags, answers, tracking, status, completed_at')
@@ -154,8 +165,6 @@ export const Route = createFileRoute('/api/public/quiz-completed')({
 
         if (!body.quizId || typeof body.quizId !== 'string') return json({ error: 'missing_quiz' }, 400);
         if (body.sessionId !== undefined && !sessaoValida(body.sessionId)) return json({ error: 'invalid_session' }, 400);
-        const nomeDoCorpo = limitarNome(body.nome);
-        const variaveisDoCorpo = limitarVariaveis(body.variaveis);
 
         const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
 
@@ -183,19 +192,19 @@ export const Route = createFileRoute('/api/public/quiz-completed')({
            porque os três `return` de faixa que vêm a seguir são saídas
            legítimas — um quiz sem faixas configuradas não deve custar o
            responsável do lead. */
-        let leadDoQuiz: { id: string; metadata: Record<string, unknown> | null; phone: string | null } | null = null;
+        let leadDoQuiz: { id: string; metadata: Record<string, unknown> | null; phone: string | null; name: string | null } | null = null;
         if (body.sessionId) {
           const { data: lead } = await supabaseAdmin
             .from('leads')
             // `quiz_id` e o filtro por metadata não estão no `types.ts` gerado
             // com essa forma; o cast é só de tipagem, a consulta é válida.
-            .select('id, metadata, temperature, assigned_to, phone')
+            .select('id, metadata, temperature, assigned_to, phone, name')
             .eq('quiz_id' as never, body.quizId)
             .eq('metadata->>session_id' as never, body.sessionId)
             .maybeSingle();
           if (lead) {
-            const l = lead as { id: string; metadata: Record<string, unknown> | null; temperature: string | null; assigned_to: string | null; phone: string | null };
-            leadDoQuiz = { id: l.id, metadata: l.metadata, phone: l.phone };
+            const l = lead as { id: string; metadata: Record<string, unknown> | null; temperature: string | null; assigned_to: string | null; phone: string | null; name: string | null };
+            leadDoQuiz = { id: l.id, metadata: l.metadata, phone: l.phone, name: l.name };
             // `assigned_to` já preenchido: a captura antecipada e a conclusão
             // chamam esta rota na mesma sessão, e trocar o dono no meio do
             // atendimento é pior do que não rodear de novo.
@@ -305,11 +314,20 @@ export const Route = createFileRoute('/api/public/quiz-completed')({
           }
         }
 
-        /* `nome` e `faixa` por ÚLTIMO: as variáveis vêm do navegador, e vinham
-           depois — quem as enviava sobrescrevia o nome e a faixa da mensagem. */
+        /* Nome e variáveis saem do que está GRAVADO (o lead da sessão e o schema
+           publicado), nunca do corpo da requisição: a rota é pública, e o corpo
+           deixava qualquer pessoa pôr o texto que quisesse na mensagem enviada
+           pelo número da empresa. O que o respondente digitou entra sem links.
+           `nome` e `faixa` por ÚLTIMO, para uma variável de mesmo nome não os
+           sobrescrever. */
+        const nomeDoLead = textoSeguroParaMensagem(leadDoQuiz?.name);
+        const variaveisDoLeadGravado = variaveisDoLead(
+          (schema as { blocks?: never[] }).blocks ?? [],
+          respostasDoLead,
+        );
         const texto = interpolar(faixa.whatsappTemplate ?? '', {
-          ...variaveisDoCorpo,
-          nome: nomeDoCorpo,
+          ...variaveisDoLeadGravado,
+          nome: nomeDoLead,
           faixa: faixa.label,
         });
 
@@ -345,10 +363,10 @@ export const Route = createFileRoute('/api/public/quiz-completed')({
             companyId: q.company_id,
             leadId: leadDoQuiz?.id ?? null,
             numero,
-            nome: nomeDoCorpo || null,
+            nome: nomeDoLead || null,
             texto,
             template: faixa.waTemplate ?? null,
-            dados: { ...variaveisDoCorpo, nome: nomeDoCorpo, faixa: faixa.label },
+            dados: { ...variaveisDoLeadGravado, nome: nomeDoLead, faixa: faixa.label },
           });
           if (!r.enviou) {
             await liberar().catch(() => {});

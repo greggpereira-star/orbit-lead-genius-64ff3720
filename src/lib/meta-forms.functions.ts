@@ -245,6 +245,9 @@ export const saveMetaFormMapping = createServerFn({ method: "POST" })
       if (!conferido.ok) throw new Error(`Webhook do CRM recusado: ${conferido.motivo}.`);
     }
 
+    const { conferirMapeamentoDaEmpresa } = await import("@/lib/mapeamentoDaEmpresa.server");
+    await conferirMapeamentoDaEmpresa(supabaseAdmin, companyId, data);
+
     const row = {
       company_id: companyId,
       created_by: context.userId,

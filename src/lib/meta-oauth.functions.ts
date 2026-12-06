@@ -133,9 +133,29 @@ export const startMetaOAuth = createServerFn({ method: "POST" })
 
 // --------- COMPLETE OAUTH ---------
 
+/**
+ * Estados já usados. O `state` vale 10 minutos; sem isto o mesmo link podia ser
+ * reaproveitado dentro dessa janela. Fica na memória do processo: um reinício
+ * esvazia a lista, mas o código do Facebook também só troca uma vez.
+ */
+const estadosUsados = new Map<string, number>();
+const VALIDADE_DO_ESTADO_MS = 10 * 60 * 1000;
+
+/** Marca o `nonce` como usado; devolve `false` se ele já tinha sido. */
+export function consumirEstado(nonce: string, agora = Date.now()): boolean {
+  for (const [k, ate] of estadosUsados) if (ate <= agora) estadosUsados.delete(k);
+  if (estadosUsados.has(nonce)) return false;
+  estadosUsados.set(nonce, agora + VALIDADE_DO_ESTADO_MS);
+  return true;
+}
+
 export const completeMetaOAuth = createServerFn({ method: "POST" })
+  // Sem sessão, qualquer pessoa que abrisse o link de outra (o `state` carrega o
+  // usuário e a empresa de quem iniciou) gravava a própria conta da Meta nessa
+  // empresa. Agora quem volta do Facebook tem de ser quem começou.
+  .middleware([requireSupabaseAuth])
   .inputValidator((raw: unknown) => z.object({ code: z.string().min(1), state: z.string().min(1) }).parse(raw))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { createHmac } = await import("node:crypto");
     const stateSecret = readEnv("META_OAUTH_STATE_SECRET");
     const appId = readMetaAppId();
@@ -159,7 +179,11 @@ export const completeMetaOAuth = createServerFn({ method: "POST" })
       : `${userId}.${companyId}.${nonce}.${issuedAtStr}`;
     const expected = createHmac("sha256", stateSecret).update(payload).digest("hex");
     if (expected !== sig) throw new Error("Assinatura de state inválida.");
-    if (Date.now() - Number(issuedAtStr) > 10 * 60 * 1000) throw new Error("State expirado. Tente conectar novamente.");
+    if (Date.now() - Number(issuedAtStr) > VALIDADE_DO_ESTADO_MS) throw new Error("State expirado. Tente conectar novamente.");
+    if (userId !== context.userId) {
+      throw new Error("Esta conexão foi iniciada por outra conta. Comece de novo pela sua conta.");
+    }
+    if (!consumirEstado(nonce)) throw new Error("Este link de conexão já foi usado. Tente conectar novamente.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: membership } = await supabaseAdmin

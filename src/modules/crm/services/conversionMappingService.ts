@@ -198,11 +198,14 @@ export async function lerModoEnsaio(companyId: string): Promise<boolean> {
 }
 
 export async function salvarModoEnsaio(companyId: string, ligado: boolean): Promise<void> {
-  const { error } = await supabase
+  // `.select('id')`: sem permissão o banco não dá erro, só não altera nenhuma linha.
+  const { data, error } = await supabase
     .from('companies')
     .update({ conversion_dry_run: ligado })
-    .eq('id', companyId);
+    .eq('id', companyId)
+    .select('id');
   if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Só dono e administrador alteram o modo de ensaio.');
 }
 
 /** Profundidade do evento no funil: a posição dele em EVENTOS_META. -1 = fora da lista. */

@@ -895,11 +895,6 @@ function PlayerRunner({
           sessionId: sessionId.current,
           submissionId: id,
           score: finalState.score,
-          nome: name,
-          telefone: phone,
-          variaveis: Object.fromEntries(
-            Object.entries(resolveScope(blocks, finalState.responses)).map(([k, v]) => [k, String(v ?? '')]),
-          ),
         }),
       }).catch(() => {});
 

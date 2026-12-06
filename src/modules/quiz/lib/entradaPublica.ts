@@ -1,3 +1,6 @@
+import type { QuizBlock } from "../types";
+import { resolveScope } from "./variables";
+
 /** Limites para o que chega do navegador na rota pública de conclusão. */
 export const LIMITES_ENTRADA = {
   corpoBytes: 20_000,
@@ -29,4 +32,36 @@ export function limitarVariaveis(vars: unknown): Record<string, string> {
 /** UUID ou id curto de sessão. Recusa lixo e textos enormes. */
 export function sessaoValida(s: unknown): s is string {
   return typeof s === "string" && /^[\w-]{8,64}$/.test(s);
+}
+
+/**
+ * Texto que vai para dentro de uma mensagem enviada pelo número da empresa.
+ * Sem links e sem quebra de linha: quem responde o quiz não escolhe um endereço
+ * nem monta um parágrafo na boca da empresa.
+ */
+export function textoSeguroParaMensagem(valor: unknown): string {
+  return String(valor ?? "")
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "")
+    .replace(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|app|me|link|ly|gl|br|co|xyz|top|site|online|club|info|biz|dev|page|click|store|shop)(?:\/\S*)?/gi, "")
+    .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, LIMITES_ENTRADA.valor);
+}
+
+/**
+ * Variáveis da mensagem da faixa, montadas NO SERVIDOR a partir das respostas
+ * gravadas do lead e do schema publicado. Antes vinham do corpo da requisição,
+ * e qualquer pessoa podia mandar o texto que quisesse para sair no WhatsApp da
+ * empresa.
+ */
+export function variaveisDoLead(
+  blocos: QuizBlock[],
+  respostas: Record<string, unknown> | null | undefined,
+): Record<string, string> {
+  if (!respostas) return {};
+  const escopo = resolveScope(blocos, respostas);
+  return limitarVariaveis(
+    Object.fromEntries(Object.entries(escopo).map(([k, v]) => [k, textoSeguroParaMensagem(v)])),
+  );
 }
