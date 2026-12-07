@@ -721,8 +721,10 @@ export function QuizSettingsDialog({ quizId, companyId, open, onOpenChange, onSa
                   className="font-mono text-xs"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Injetado na página pública do quiz (ex: pixel do Meta, Google Tag Manager). Só use
-                  scripts em que você confia.
+                  {companySubdomain
+                    ? `Roda só no endereço da sua empresa (${companySubdomain}.${ROOT_DOMAIN}/q/${publicSlug}). No link de ${ROOT_DOMAIN} ele é ignorado, por segurança.`
+                    : "Roda só no endereço próprio da empresa. Cadastre um subdomínio em Configurações, Empresa; sem ele o script é ignorado, por segurança."}{" "}
+                  Para o pixel do Meta e o Google Ads, use os campos de ID.
                 </p>
               </div>
             </TabsContent>

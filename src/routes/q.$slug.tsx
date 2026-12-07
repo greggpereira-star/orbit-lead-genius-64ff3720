@@ -4,6 +4,10 @@ import { Suspense } from 'react';
 import { QuizPlayer } from '@/modules/quiz/components/QuizPlayer';
 import { quizService } from '@/modules/quiz/services/quizService';
 import { buscaDoQuiz, CHAVES_DE_RASTREIO } from '@/modules/quiz/lib/buscaDoQuiz';
+import {
+  ehEnderecoDeEmpresa,
+  LIMPAR_SESSAO_NO_ENDERECO_DA_EMPRESA,
+} from '@/lib/seguranca/origemDoCliente';
 
 const getRequestHost = createServerFn({ method: 'GET' }).handler(async () => {
   const { getRequest } = await import('@tanstack/react-start/server');
@@ -23,7 +27,10 @@ export const Route = createFileRoute('/q/$slug')({
       seoTitle: (settings.seo_title as string) || data?.quiz.name || DEFAULT_TITLE,
       seoDescription: (settings.seo_description as string) || DEFAULT_DESCRIPTION,
       seoOgImage: (settings.seo_og_image as string) || undefined,
-      customHeadScript: (settings.custom_head_script as string) || undefined,
+      // Só no endereço próprio da empresa: no do painel, o script leria a sessão.
+      customHeadScript: ehEnderecoDeEmpresa(host)
+        ? (settings.custom_head_script as string) || undefined
+        : undefined,
     };
   },
   head: ({ loaderData }) => {
@@ -55,7 +62,10 @@ function QuizPage() {
   return (
     <>
       {loaderData?.customHeadScript && (
-        <script dangerouslySetInnerHTML={{ __html: loaderData.customHeadScript }} />
+        <>
+          <script dangerouslySetInnerHTML={{ __html: LIMPAR_SESSAO_NO_ENDERECO_DA_EMPRESA }} />
+          <script dangerouslySetInnerHTML={{ __html: loaderData.customHeadScript }} />
+        </>
       )}
       <Suspense
         fallback={

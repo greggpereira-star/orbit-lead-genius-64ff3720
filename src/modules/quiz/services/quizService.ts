@@ -749,34 +749,21 @@ export const quizService = {
     slug: string,
     host?: string,
   ): Promise<{ quiz: QuizFunnel; schema: QuizSchema } | null> {
-    let companyId: string | null = null;
-    if (host && parseSubdomain(host)) {
-      companyId = await this.getCompanyIdByHost(host);
-      if (!companyId) return null; // subdomínio não corresponde a nenhuma empresa
-    }
-    let quizQuery = supabase
-      .from("quiz_funnels")
-      .select("*")
-      .eq("slug", slug)
-      .eq("status", "published");
-    if (companyId) quizQuery = quizQuery.eq("company_id", companyId);
-    const { data: quiz, error } = await quizQuery.maybeSingle();
+    /* O visitante não lê as tabelas: a função do banco devolve só o que a página
+       mostra (sem webhook, faixas de mensagem nem dados internos do funil). */
+    const { data, error } = await (supabase as unknown as {
+      rpc: (
+        fn: "quiz_publico",
+        args: { p_slug: string; p_subdominio: string | null },
+      ) => Promise<{
+        data: { quiz: QuizFunnel; schema: Partial<QuizSchema> | null } | null;
+        error: Error | null;
+      }>;
+    }).rpc("quiz_publico", { p_slug: slug, p_subdominio: parseSubdomain(host) });
     if (error) throw error;
-    if (!quiz) return null;
+    if (!data?.quiz) return null;
 
-    const publishedVersionId = (quiz as { published_version_id: string | null })
-      .published_version_id;
-    let versionQuery = supabase
-      .from("quiz_versions")
-      .select("schema")
-      .eq("quiz_id", (quiz as { id: string }).id);
-    if (publishedVersionId) {
-      versionQuery = versionQuery.eq("id", publishedVersionId);
-    } else {
-      versionQuery = versionQuery.order("version", { ascending: false }).limit(1);
-    }
-    const { data: version } = await versionQuery.maybeSingle();
-    const raw = (version?.schema ?? {}) as Partial<QuizSchema>;
+    const raw = (data.schema ?? {}) as Partial<QuizSchema>;
     const schema: QuizSchema = {
       blocks: Array.isArray(raw.blocks) ? raw.blocks : [],
       steps: Array.isArray(raw.steps) ? raw.steps : undefined,
@@ -785,13 +772,17 @@ export const quizService = {
     };
     // Quiz antigo guarda URL assinada de 1 ano no schema; reescreve para o endereço
     // estável na leitura, sem mexer no banco e antes de qualquer expiração.
-    return { quiz: quiz as unknown as QuizFunnel, schema: estabilizarMidia(schema) };
+    return { quiz: data.quiz, schema: estabilizarMidia(schema) };
   },
 
   async getDraftBySlug(
     slug: string,
     host?: string,
   ): Promise<{ quiz: QuizFunnel; schema: QuizSchema } | null> {
+    // Rascunho é só para quem está logado; sem sessão vale o que está publicado.
+    const { data: sessao } = await supabase.auth.getSession();
+    if (!sessao.session) return this.getPublishedBySlug(slug, host);
+
     let companyId: string | null = null;
     if (host && parseSubdomain(host)) {
       companyId = await this.getCompanyIdByHost(host);
@@ -919,17 +910,6 @@ export const quizService = {
     } as never;
     const { error } = await supabase.from("quiz_submissions").insert(payload);
     if (error) throw error;
-
-    // Configurações do funil, lidas uma vez só: o webhook e a etapa de entrada
-    // moram na mesma coluna `settings`, e antes o webhook fazia essa consulta
-    // sozinho dentro do fire-and-forget.
-    const { data: quizRow } = await supabase
-      .from("quiz_funnels")
-      .select("settings")
-      .eq("id", params.quizId)
-      .maybeSingle();
-    const quizSettings = (quizRow?.settings as Record<string, unknown> | undefined) ?? {};
-    const defaultStageId = (quizSettings.default_stage_id as string | undefined) ?? null;
 
     /* O webhook do cliente saiu daqui: dispará-lo do navegador exigia a URL
        legível ao público. Quem envia agora é `/api/public/quiz-completed`. */

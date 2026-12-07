@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { urlSegura } from '@/modules/quiz/lib/urlSegura';
 import { useQuery } from '@tanstack/react-query';
 import { formService, Form, FormField } from '../services/formService';
 import { useForm } from 'react-hook-form';
@@ -441,10 +442,12 @@ export function PublicFormRenderer({ slug }: PublicFormRendererProps) {
         encerrarSessao(slug);
         setSessionId(crypto.randomUUID());
         
-        if (form.settings.redirect_url) {
+        // `javascript:` no redirecionamento rodaria código nesta página.
+        const destino = urlSegura(form.settings.redirect_url);
+        if (destino) {
           // Se houver redirect, dar um pequeno delay para o usuário ver o feedback ou garantir que as mensagens de sucesso sejam processadas
           setTimeout(() => {
-            window.location.href = form.settings.redirect_url!;
+            window.location.href = destino;
           }, 500);
         } else {
           setSubmitted(true);

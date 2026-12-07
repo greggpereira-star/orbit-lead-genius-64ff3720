@@ -1757,8 +1757,8 @@ function BlockInspector({
               spellCheck={false}
             />
             <p className="text-[11px] text-muted-foreground">
-              Roda também no preview, para você poder testar sem publicar. Um erro aqui é registrado
-              no console e não derruba o funil do visitante.
+              Por segurança, roda só no endereço próprio da empresa (suaempresa.altleadflow.com.br),
+              com o quiz publicado. Um erro aqui é registrado no console e não derruba o funil.
             </p>
           </Section>
 

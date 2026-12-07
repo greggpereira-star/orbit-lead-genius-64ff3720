@@ -85,11 +85,27 @@ function ensureGtag(conversionId: string) {
 }
 
 /**
+ * O ID vem do cadastro do cliente e vai para o endereço de um script. Fora do
+ * formato (um contêiner `GTM-…`, por exemplo) o carregador traria código que
+ * quem cadastrou controla, então é ignorado.
+ */
+export function idsValidos(config: PixelConfig): PixelConfig {
+  const meta = config.metaPixelId?.trim();
+  const google = config.googleConversionId?.trim().toUpperCase();
+  return {
+    ...config,
+    metaPixelId: meta && /^\d{5,20}$/.test(meta) ? meta : undefined,
+    googleConversionId: google && /^AW-\d{5,20}$/.test(google) ? google : undefined,
+  };
+}
+
+/**
  * Liga os pixels configurados para esta página. Chamar mais de uma vez é
  * seguro: só o primeiro `init` de cada ID tem efeito.
  */
-export function initPixels(config: PixelConfig) {
+export function initPixels(entrada: PixelConfig) {
   if (typeof window === 'undefined') return;
+  const config = idsValidos(entrada);
 
   if (config.metaPixelId && !initialized.has(`meta:${config.metaPixelId}`)) {
     initialized.add(`meta:${config.metaPixelId}`);

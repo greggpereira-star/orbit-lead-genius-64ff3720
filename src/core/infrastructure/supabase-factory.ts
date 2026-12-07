@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { getRuntimeConfig } from '../config/runtime-config';
 import { fetchComErroDePermissao } from '@/lib/erroDePermissao';
+import { descartarSessaoNoEnderecoDaEmpresa } from '@/lib/seguranca/origemDoCliente';
 
 export class SafeSupabaseClientFactory {
   private static instance: SupabaseClient | null = null;
@@ -13,7 +14,8 @@ export class SafeSupabaseClientFactory {
     // Ensure only one client exists with strict persistence settings
     this.instance = createClient(config.supabaseUrl, config.supabaseAnonKey, {
       auth: {
-        persistSession: true,
+        // No endereço de uma empresa roda script dela: nenhum login é guardado ali.
+        persistSession: !descartarSessaoNoEnderecoDaEmpresa(),
         autoRefreshToken: true,
         detectSessionInUrl: true,
         storageKey: 'enterprise-auth-v1',

@@ -1,6 +1,6 @@
 # Auditoria de segurança, onda 1: correções (06/12/2026)
 
-Estado: **feito e testado só no ambiente local. Nada foi publicado nem aplicado em produção.**
+Estado: **publicado em produção (commit `27ae043`)**, depois de testado no ambiente local. Não conferidos em produção: chat do site, conexão da Meta e aviso de permissão para atendente.
 Origem: [auditoria-seguranca-2026-12-06.md](auditoria-seguranca-2026-12-06.md), onda 1 (SEG-04, 05, 06, 13, 14, 15, 19, 20, 21, 23).
 
 ## Como foi testado
@@ -39,7 +39,7 @@ Origem: [auditoria-seguranca-2026-12-06.md](auditoria-seguranca-2026-12-06.md), 
 6. **Atendente e visualizador continuam vendo as telas de configuração.** Ao salvar, recebem o aviso de permissão. Onde o banco só ignora a gravação sem dar erro (empresa), a tela agora confere se alguma linha mudou e avisa (modo de ensaio e domínios do chat). Esconder as telas por papel é melhoria de interface, fora da onda.
 7. **`form_events.tenant_id` aponta para `profiles`, não para `companies`**, e a tabela não tem uso no app (0 linhas). A política nova (`check_membership(tenant_id)`) segue a política de leitura que já existia.
 
-## Para publicar (ainda não feito; precisa do "pode publicar")
+## Roteiro usado na publicação
 
 1. Backup do banco antes (`/root/backups-altleadflow`).
 2. Aplicar a migração `20261206100000_onda1_seguranca.sql` (ela é transacional e só estreita acesso).

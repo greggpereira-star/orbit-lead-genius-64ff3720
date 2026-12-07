@@ -1,4 +1,5 @@
 import type { QuizBlock, QuizDesign } from "../types";
+import { urlSegura } from "../lib/urlSegura";
 import type { LinhaDoResumo } from "../lib/resumoDasRespostas";
 import { withAlpha } from "../lib/color";
 import { justificarPeloAlinhamento } from "../lib/blockStyle";
@@ -78,10 +79,11 @@ export function ItensDeConteudo({
 
         const classe = cartao ? "block p-3 text-left" : "flex items-center gap-2 py-1.5 text-left";
 
-        return i.url ? (
+        const destino = urlSegura(i.url);
+        return destino ? (
           <a
             key={i.id}
-            href={i.url}
+            href={destino}
             target="_blank"
             rel="noopener noreferrer"
             className={`${classe} transition-opacity hover:opacity-80`}
@@ -177,7 +179,7 @@ export function RedesSociais({ block, design }: { block: QuizBlock; design: Quiz
       {links.map((r) => (
         <a
           key={r.id}
-          href={enderecoDaRede(r.rede, r.url)}
+          href={urlSegura(enderecoDaRede(r.rede, r.url)) ?? undefined}
           target="_blank"
           rel="noopener noreferrer"
           className="px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-80"

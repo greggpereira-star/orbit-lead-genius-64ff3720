@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
+import { descartarSessaoNoEnderecoDaEmpresa } from '@/lib/seguranca/origemDoCliente';
 
 function createSupabaseClient() {
   // Use import.meta.env for client-side (Vite build-time replacement)
@@ -19,10 +20,13 @@ function createSupabaseClient() {
     throw new Error(message);
   }
 
+  // No endereço de uma empresa roda script dela: nenhum login é guardado ali.
+  const enderecoDeEmpresa = descartarSessaoNoEnderecoDaEmpresa();
+
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: {
       storage: brokeredPreviewStorage(),
-      persistSession: true,
+      persistSession: !enderecoDeEmpresa,
       autoRefreshToken: true,
       detectSessionInUrl: true,
       storageKey: 'enterprise-auth-v1',

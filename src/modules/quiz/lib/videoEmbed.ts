@@ -41,7 +41,9 @@ export function getVideoEmbed(url: string, provider?: string): VideoDoQuiz | nul
   const vim = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   if (vim) return { kind: "iframe", src: `https://player.vimeo.com/video/${vim[1]}` };
 
-  return { kind: "iframe", src: url };
+  // Um `javascript:` ou `data:` em <iframe src> rodaria código na página.
+  const endereco = url.trim();
+  return /^https?:\/\//i.test(endereco) ? { kind: "iframe", src: endereco } : null;
 }
 
 /**

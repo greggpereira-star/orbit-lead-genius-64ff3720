@@ -58,6 +58,8 @@ import { CountdownTimer } from './CountdownTimer';
 import { AudioPlayer } from './AudioPlayer';
 import { ItensDeConteudo, SumarioDasRespostas, RedesSociais } from './blocosDeConteudo';
 import { urlSegura } from '../lib/urlSegura';
+import { HtmlIsolado } from './HtmlIsolado';
+import { ehEnderecoDeEmpresa, descartarSessaoNoEnderecoDaEmpresa } from '@/lib/seguranca/origemDoCliente';
 import { montarResumo as montarResumoDoQuiz, BLOCOS_QUE_PERGUNTAM as TIPOS_PERGUNTA, type LinhaDoResumo } from '../lib/resumoDasRespostas';
 import { getVideoEmbed } from '../lib/videoEmbed';
 import { VideoAnswerRecorder } from './VideoAnswerRecorder';
@@ -2405,7 +2407,7 @@ function BlockView({
          provedor `file` do seletor "Upload" — `.webm` e `.mov` enviados saíam
          como iframe em vez de `<video controls>`. */
       const embed = getVideoEmbed(url, block.mediaProvider);
-      const src = embed?.src ?? url;
+      const src = embed?.src ?? '';
       const isArquivo = embed?.kind === 'arquivo';
       return (
         <div>
@@ -3442,8 +3444,8 @@ function BlockView({
       if (!img) return null;
       return (
         <div className="flex" style={justificarPeloAlinhamento(block)}>
-          {block.marcaLink ? (
-            <a href={block.marcaLink} target="_blank" rel="noopener noreferrer">{img}</a>
+          {urlSegura(block.marcaLink) ? (
+            <a href={urlSegura(block.marcaLink)!} target="_blank" rel="noopener noreferrer">{img}</a>
           ) : img}
         </div>
       );
@@ -3455,7 +3457,7 @@ function BlockView({
     case 'custom':
       return (
         <div>
-          <div dangerouslySetInnerHTML={{ __html: block.customHtml ?? '' }} className="mb-6" />
+          <HtmlIsolado html={block.customHtml ?? ''} cor={design.text} fonte={design.fontBody} className="mb-6" />
           <PrimaryBtn design={design} textStyle={btnText} hidden={!terminal} onClick={() => onSubmit(true)}>
             Continuar
           </PrimaryBtn>
@@ -3676,8 +3678,7 @@ function AssinaturaDoRodape({
 /**
  * Executa o script que o autor pendurou no clique do bloco.
  *
- * Em `preview` também roda, de propósito: quem escreve o script precisa poder
- * testá-lo sem publicar.
+ * Só roda no endereço próprio da empresa (ver `lib/seguranca/origemDoCliente`).
  *
  * O erro é capturado e só registrado no console. Um script do autor que estoura
  * não pode derrubar o funil do visitante — o pior caso aceitável é o rastreio
@@ -3685,6 +3686,12 @@ function AssinaturaDoRodape({
  */
 function executarScriptDoBloco(bloco: QuizBlock, resposta: unknown): void {
   if (!bloco.onClickScript?.trim()) return;
+  // No endereço do painel o script do autor leria a sessão de quem está logado.
+  if (!ehEnderecoDeEmpresa()) {
+    console.info('[quiz] script no clique só roda no endereço próprio da empresa');
+    return;
+  }
+  descartarSessaoNoEnderecoDaEmpresa();
   try {
     // `Function` em vez de `eval`: o escopo é só o que passamos, e não todas as
     // variáveis locais deste arquivo.

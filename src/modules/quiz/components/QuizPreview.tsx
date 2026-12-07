@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { HtmlIsolado } from "./HtmlIsolado";
 import { Droppable, Draggable } from "@hello-pangea/dnd";
 import {
   GripVertical,
@@ -1657,7 +1658,7 @@ export function BlockRenderer({
     }
 
     case "custom":
-      return <div dangerouslySetInnerHTML={{ __html: block.customHtml ?? "" }} />;
+      return <HtmlIsolado html={block.customHtml ?? ""} cor={design.text} fonte={design.fontBody} />;
 
     default:
       return heading;
