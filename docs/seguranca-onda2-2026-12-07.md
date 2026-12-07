@@ -1,6 +1,8 @@
 # Auditoria de segurança, onda 2: correções (07/12/2026)
 
-Estado: **feito e testado só no ambiente local. Nada foi publicado.**
+Estado: **publicado em produção em 07/12 (commit `0495410`).** Backup em `/root/backups-altleadflow/onda2-20261207/` (banco e as duas configurações do nginx).
+
+Conferido em produção: os 2 quizzes publicados carregam (o da Sossae também no subdomínio); cabeçalhos em `/login` e `/f/`; `/login` no subdomínio responde 302; o visitante não lê `settings` nem `quiz_versions`; gravação anônima de evento e resposta funciona (testada e desfeita); `server: nginx` sem versão; painel abre logado em `/quizzes`; nenhum erro no log do app nos 10 min seguintes.
 Origem: [auditoria-seguranca-2026-12-06.md](auditoria-seguranca-2026-12-06.md), onda 2 (SEG-01, 02, 07, 11).
 
 ## O que mudou
@@ -47,7 +49,7 @@ Achados fora do relatório, corrigidos junto:
 - Qualquer membro ainda edita os scripts. Com o subdomínio sem login, o script não alcança sessão do painel (conclusão).
 - Certificado coringa dos subdomínios vence em 19/01/2027; não conferi se renova sozinho.
 
-## Para publicar (precisa do "pode publicar")
+## Roteiro usado na publicação
 
 Ordem obrigatória:
 
